@@ -711,26 +711,25 @@ public partial class MainForm : Form
     /// <summary>
     ///     Start the profile the auto profile watcher matched
     /// </summary>
-    public void StartProfileFromAutoProfile(Profile profile)
+    public bool StartProfileFromAutoProfile(Profile profile)
     {
         if (InvokeRequired)
-        {
-            BeginInvoke(new Action(() => StartProfileFromAutoProfile(profile)));
-            return;
-        }
+            // blocking on purpose: the watcher needs the answer, and only the validation runs on the UI thread
+            return (bool)Invoke(new Func<Profile, bool>(StartProfileFromAutoProfile), profile);
 
         var server = Global.Settings.Server.FirstOrDefault(s => s.Remark == profile.ServerRemark);
         var mode = Global.Modes.FirstOrDefault(m => m.i18NRemark == profile.ModeRemark);
         if (server == null || mode == null)
         {
             Log.Warning("Auto profile: {Profile} points at a server or mode that no longer exists", profile.ProfileName);
-            return;
+            return false;
         }
 
         if (State is State.Starting or State.Started or State.Stopping)
-            return;
+            return false;
 
         _ = StartAsync();
+        return true;
 
         async Task StartAsync()
         {

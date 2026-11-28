@@ -223,6 +223,18 @@ public static class Program
 
     private static void Application_OnExit(object? sender, EventArgs eventArgs)
     {
+        // exiting without a Stop leaves a running tunnel behind as dead processes; a kill switch that stayed
+        // engaged would then leave the machine without outbound access until the next launch
+        try
+        {
+            if (KillSwitch.IsEngaged)
+                KillSwitch.Disengage();
+        }
+        catch (Exception e)
+        {
+            Log.Warning(e, "Kill switch could not be released on exit");
+        }
+
         Log.CloseAndFlush();
     }
 

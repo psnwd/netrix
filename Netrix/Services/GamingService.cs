@@ -33,6 +33,7 @@ public static class GamingService
     private static CancellationTokenSource? _watchdog;
     private static CancellationTokenSource? _autoProfile;
     private static int _watchdogFailures;
+    private static int _restarts;
     private static string? _autoStartedProfile;
 
     private static GamingConfig Config => Global.Settings.Gaming;
@@ -41,20 +42,31 @@ public static class GamingService
 
     /// <summary>
     ///     Connect a few times through whatever route is current (the tunnel while it runs) and summarise.
+    ///     The target is chosen once per run: mixing two hosts would count the difference between them as
+    ///     jitter, and a host that is blocked on this network would look like packet loss.
     /// </summary>
     public static async Task<PathSample> MeasureAsync(int attempts = 10, CancellationToken token = default)
     {
+        var (host, port) = await ChooseTargetAsync(token);
         var rtts = new List<int>(attempts);
 
         for (var i = 0; i < attempts && !token.IsCancellationRequested; i++)
         {
-            var probe = Probes[i % Probes.Length];
-            var rtt = await ProbeAsync(probe.Host, probe.Port, 1500, token);
+            var rtt = await ProbeAsync(host, port, 1500, token);
             if (rtt >= 0)
                 rtts.Add(rtt);
         }
 
         return Summarize(rtts, attempts);
+    }
+
+    private static async Task<(string Host, int Port)> ChooseTargetAsync(CancellationToken token)
+    {
+        foreach (var probe in Probes)
+            if (await ProbeAsync(probe.Host, probe.Port, 1500, token) >= 0)
+                return probe;
+
+        return Probes[0];
     }
 
     /// <summary>
@@ -217,10 +229,24 @@ public static class GamingService
     }
 
     /// <summary>
-    ///     Re-apply the settings that live outside the dialog: the auto profile watcher.
+    ///     Re-apply the settings that live outside the dialog. Saving the dialog while the tunnel runs has to
+    ///     reconcile the kill switch and the watchdog with the new switches, not just the auto profile watcher:
+    ///     otherwise unticking the kill switch left outbound blocked until the next Stop.
     /// </summary>
     public static void Apply()
     {
+        var tunnelUp = IsTunnelUp();
+
+        if (Config.KillSwitch && tunnelUp)
+            KillSwitch.Engage();
+        else if (KillSwitch.IsEngaged)
+            KillSwitch.Disengage();
+
+        if (Config.Watchdog && tunnelUp)
+            StartWatchdog();
+        else
+            StopWatchdog();
+
         StopAutoProfile();
         if (Config.AutoProfile)
         {
@@ -228,6 +254,11 @@ public static class GamingService
             _autoProfile = cts;
             _ = AutoProfileLoopAsync(cts.Token);
         }
+    }
+
+    internal static bool IsTunnelUp()
+    {
+        return MainController.ModeController != null || MainController.ServerController != null;
     }
 
     #endregion
@@ -258,7 +289,12 @@ public static class GamingService
         {
             while (!token.IsCancellationRequested)
             {
-                await Task.Delay(TimeSpan.FromSeconds(Config.WatchdogIntervalSeconds), token);
+                // a server that stays down should not be hammered with a restart every interval
+                var interval = _restarts >= 3
+                    ? Math.Max(Config.WatchdogIntervalSeconds, 300)
+                    : Config.WatchdogIntervalSeconds;
+
+                await Task.Delay(TimeSpan.FromSeconds(interval), token);
 
                 var server = MainController.Server;
                 if (server == null)
@@ -267,6 +303,7 @@ public static class GamingService
                 if (await ReachableAsync(server, token))
                 {
                     _watchdogFailures = 0;
+                    _restarts = 0;
                     continue;
                 }
 
@@ -278,6 +315,7 @@ public static class GamingService
                     continue;
 
                 _watchdogFailures = 0;
+                _restarts++;
                 Global.MainForm.RestartTunnelFromWatchdog();
             }
         }
@@ -378,8 +416,11 @@ public static class GamingService
                     continue;
 
                 Log.Information("Auto profile: starting {Profile}", profile.ProfileName);
-                _autoStartedProfile = profile.ProfileName;
-                Global.MainForm.StartProfileFromAutoProfile(profile);
+
+                // only remember it once the profile really resolved; otherwise a rule pointing at a renamed
+                // profile would set this flag and block every later attempt
+                if (Global.MainForm.StartProfileFromAutoProfile(profile))
+                    _autoStartedProfile = profile.ProfileName;
             }
         }
         catch (OperationCanceledException)

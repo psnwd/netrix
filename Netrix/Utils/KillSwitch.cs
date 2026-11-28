@@ -28,6 +28,12 @@ public static class KillSwitch
 
     public static bool IsEngaged { get; private set; }
 
+    /// <summary>
+    ///     The actions read before engaging. Kept in memory as well as on disk: if the marker is gone (hand
+    ///     deleted, disk full) the switch must still be able to restore what it changed.
+    /// </summary>
+    private static Dictionary<int, int>? _original;
+
     private static string MarkerPath => Path.Combine(Global.NetrixDir, "data", MarkerFile);
 
     public static void Engage()
@@ -39,6 +45,7 @@ public static class KillSwitch
         {
             var policy = CreatePolicy();
             var original = Profiles.ToDictionary(profile => profile, profile => GetDefaultOutbound(policy, profile));
+            _original = original;
             SaveMarker(original);
 
             AddAllowRules();
@@ -67,21 +74,19 @@ public static class KillSwitch
                 Log.Warning(e, "Kill switch: could not remove a rule");
             }
 
-        if (!File.Exists(MarkerPath))
+        var original = _original ?? ReadMarker();
+        if (original == null)
         {
+            Log.Warning("Kill switch: nothing to restore from, leaving the firewall as it is");
             IsEngaged = false;
             return;
         }
 
         try
         {
-            var original = JsonSerializer.Deserialize<Dictionary<int, int>>(File.ReadAllText(MarkerPath));
-            if (original != null)
-            {
-                var policy = CreatePolicy();
-                foreach (var (profile, action) in original)
-                    SetDefaultOutbound(policy, profile, action);
-            }
+            var policy = CreatePolicy();
+            foreach (var (profile, action) in original)
+                SetDefaultOutbound(policy, profile, action);
         }
         catch (Exception e)
         {
@@ -90,6 +95,7 @@ public static class KillSwitch
         finally
         {
             IsEngaged = false;
+            _original = null;
             try
             {
                 File.Delete(MarkerPath);
@@ -101,6 +107,21 @@ public static class KillSwitch
         }
 
         Log.Information("Kill switch disengaged");
+    }
+
+    private static Dictionary<int, int>? ReadMarker()
+    {
+        try
+        {
+            return File.Exists(MarkerPath)
+                ? JsonSerializer.Deserialize<Dictionary<int, int>>(File.ReadAllText(MarkerPath))
+                : null;
+        }
+        catch (Exception e)
+        {
+            Log.Warning(e, "Kill switch: could not read the marker");
+            return null;
+        }
     }
 
     /// <summary>
