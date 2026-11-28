@@ -683,7 +683,7 @@ public static class AdBlockService
             return null;
 
         foreach (var c in value)
-            if (!char.IsAsciiLetterOrDigit(c) && c is not ('-' or '.'))
+            if (!char.IsAsciiLetterOrDigit(c) && c is not ('-' or '.' or '_'))
                 return null;
 
         if (value.StartsWith('-') || value.EndsWith('-') || value.StartsWith('.') || value.EndsWith('.') ||

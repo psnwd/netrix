@@ -80,7 +80,7 @@ namespace Tests
             Assert.IsNull(AdBlockService.NormalizeDomain("1.2.3.4"));
             Assert.IsNull(AdBlockService.NormalizeDomain("::1"));
             Assert.IsNull(AdBlockService.NormalizeDomain("localhost"));
-            Assert.IsNull(AdBlockService.NormalizeDomain("bad_name.example.com"));
+            Assert.IsNull(AdBlockService.NormalizeDomain("bad name.example.com"));
             Assert.IsNull(AdBlockService.NormalizeDomain("bad..example.com"));
             Assert.IsNull(AdBlockService.NormalizeDomain("-bad.example.com"));
         }
@@ -142,6 +142,16 @@ namespace Tests
             Assert.IsFalse(Firewall.IsUnder(@"C:\Apps\Netrix2\Netrix.exe", root));
             Assert.IsFalse(Firewall.IsUnder(null, root));
         }
+        [TestMethod]
+        public void NormalizeDomain_KeepsUnderscoreNames()
+        {
+            // _dmarc, _bimi, _acme-challenge: they never resolve to an address, but lists carry them and
+            // dropping them silently loses rules
+            Assert.AreEqual("_dmarc.example.com", AdBlockService.NormalizeDomain("_dmarc.example.com"));
+            Assert.AreEqual("_bimi.example.com", AdBlockService.NormalizeDomain("_BIMI.example.com"));
+            Assert.IsNull(AdBlockService.NormalizeDomain("_"));
+        }
+
         [TestMethod]
         public void RemoveAllowed_TakesDescendantsButKeepsTheParent()
         {

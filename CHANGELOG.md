@@ -18,6 +18,9 @@ All notable changes to Netrix. The format follows [Keep a Changelog](https://kee
 - `application.log` is capped at 10 MB with three parts.
 
 ### Fixed
+- DNS lookups were cached with no expiry, and the cache was only cleared from a manual menu item: a dynamic DNS server name kept dialling the address it had at launch, so a Start after the provider moved the IP failed until Netrix was restarted. Answers now live 60 s.
+- A new version that crashed before its window appeared could not be rolled back: the old files were deleted at the next start. A marker is written before the files are replaced; if the next start still finds it, the `*.old` files are restored.
+- Block lists lost every `_` name (`_dmarc`, `_acme-challenge`); the validator now accepts an underscore.
 - **Security**: `Arguments.Format` joined values with spaces, so a server username or password from a subscription became extra flags on `pcap2socks.exe`, which runs as administrator. Values are quoted with the `CommandLineToArgvW` rules; mode flags are untouched. Measured effect of the unquoted form: clap rejects a repeated `--destination`, so the failure was "Share mode does not start" (and a password containing a space always failed), not traffic redirected — see `Other/pcap2socks/VENDORED.md`.
 - **Security**: firewall rules were owned by a plain string prefix, so a sibling folder such as `Netrix-old` could lose its rules, and any `.exe` dropped into a user-writable `data\` got an inbound allow rule. Ownership is a path comparison on a directory boundary and content folders are skipped.
 - **Security**: `Utils.Open` passed a path as an unquoted `explorer.exe` argument; a comma or quote in a folder or mode name was parsed as explorer switches. The path now goes to ShellExecute directly.
