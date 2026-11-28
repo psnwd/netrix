@@ -45,6 +45,8 @@ namespace Netrix.Forms
             this.RemoveSourceButton = new System.Windows.Forms.Button();
             this.ResetSourcesButton = new System.Windows.Forms.Button();
             this.UpdateNowButton = new System.Windows.Forms.Button();
+            this.AllowGroupBox = new System.Windows.Forms.GroupBox();
+            this.AllowTextBox = new System.Windows.Forms.TextBox();
             this.UpdateGroupBox = new System.Windows.Forms.GroupBox();
             this.UpdateOnStartCheckBox = new System.Windows.Forms.CheckBox();
             this.AutoUpdateCheckBox = new System.Windows.Forms.CheckBox();
@@ -59,6 +61,7 @@ namespace Netrix.Forms
             this.CloseButton = new System.Windows.Forms.Button();
             this.ScopeGroupBox.SuspendLayout();
             this.SourcesGroupBox.SuspendLayout();
+            this.AllowGroupBox.SuspendLayout();
             this.UpdateGroupBox.SuspendLayout();
             this.SuspendLayout();
             // 
@@ -235,6 +238,27 @@ namespace Netrix.Forms
             this.UpdateNowButton.UseVisualStyleBackColor = true;
             this.UpdateNowButton.Click += new System.EventHandler(this.UpdateNowButton_Click);
             // 
+            // 
+            // AllowGroupBox
+            // 
+            this.AllowGroupBox.Controls.Add(this.AllowTextBox);
+            this.AllowGroupBox.Location = new System.Drawing.Point(16, 432);
+            this.AllowGroupBox.Name = "AllowGroupBox";
+            this.AllowGroupBox.Size = new System.Drawing.Size(568, 84);
+            this.AllowGroupBox.TabIndex = 4;
+            this.AllowGroupBox.TabStop = false;
+            this.AllowGroupBox.Text = "Never block (one domain per line)";
+            // 
+            // AllowTextBox
+            // 
+            this.AllowTextBox.AcceptsReturn = true;
+            this.AllowTextBox.Location = new System.Drawing.Point(12, 24);
+            this.AllowTextBox.Multiline = true;
+            this.AllowTextBox.Name = "AllowTextBox";
+            this.AllowTextBox.ScrollBars = System.Windows.Forms.ScrollBars.Vertical;
+            this.AllowTextBox.Size = new System.Drawing.Size(544, 48);
+            this.AllowTextBox.TabIndex = 0;
+            // 
             // UpdateGroupBox
             // 
             this.UpdateGroupBox.Controls.Add(this.UpdateOnStartCheckBox);
@@ -244,7 +268,7 @@ namespace Netrix.Forms
             this.UpdateGroupBox.Controls.Add(this.DailyUpdateCheckBox);
             this.UpdateGroupBox.Controls.Add(this.DailyTimeTextBox);
             this.UpdateGroupBox.Controls.Add(this.NextUpdateLabel);
-            this.UpdateGroupBox.Location = new System.Drawing.Point(16, 432);
+            this.UpdateGroupBox.Location = new System.Drawing.Point(16, 522);
             this.UpdateGroupBox.Name = "UpdateGroupBox";
             this.UpdateGroupBox.Size = new System.Drawing.Size(568, 96);
             this.UpdateGroupBox.TabIndex = 4;
@@ -318,14 +342,14 @@ namespace Netrix.Forms
             // StatusLabel
             // 
             this.StatusLabel.Font = new System.Drawing.Font("Segoe UI", 8.25F);
-            this.StatusLabel.Location = new System.Drawing.Point(16, 534);
+            this.StatusLabel.Location = new System.Drawing.Point(16, 624);
             this.StatusLabel.Name = "StatusLabel";
             this.StatusLabel.Size = new System.Drawing.Size(568, 52);
             this.StatusLabel.TabIndex = 5;
             // 
             // OpenFolderButton
             // 
-            this.OpenFolderButton.Location = new System.Drawing.Point(16, 590);
+            this.OpenFolderButton.Location = new System.Drawing.Point(16, 680);
             this.OpenFolderButton.Name = "OpenFolderButton";
             this.OpenFolderButton.Size = new System.Drawing.Size(130, 28);
             this.OpenFolderButton.TabIndex = 6;
@@ -335,7 +359,7 @@ namespace Netrix.Forms
             // 
             // SaveButton
             // 
-            this.SaveButton.Location = new System.Drawing.Point(420, 590);
+            this.SaveButton.Location = new System.Drawing.Point(420, 680);
             this.SaveButton.Name = "SaveButton";
             this.SaveButton.Size = new System.Drawing.Size(78, 28);
             this.SaveButton.TabIndex = 7;
@@ -346,7 +370,7 @@ namespace Netrix.Forms
             // CloseButton
             // 
             this.CloseButton.DialogResult = System.Windows.Forms.DialogResult.Cancel;
-            this.CloseButton.Location = new System.Drawing.Point(504, 590);
+            this.CloseButton.Location = new System.Drawing.Point(504, 680);
             this.CloseButton.Name = "CloseButton";
             this.CloseButton.Size = new System.Drawing.Size(78, 28);
             this.CloseButton.TabIndex = 8;
@@ -359,11 +383,12 @@ namespace Netrix.Forms
             this.AutoScaleDimensions = new System.Drawing.SizeF(96F, 96F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Dpi;
             this.CancelButton = this.CloseButton;
-            this.ClientSize = new System.Drawing.Size(600, 630);
+            this.ClientSize = new System.Drawing.Size(600, 720);
             this.Controls.Add(this.EnabledCheckBox);
             this.Controls.Add(this.InfoLabel);
             this.Controls.Add(this.ScopeGroupBox);
             this.Controls.Add(this.SourcesGroupBox);
+            this.Controls.Add(this.AllowGroupBox);
             this.Controls.Add(this.UpdateGroupBox);
             this.Controls.Add(this.StatusLabel);
             this.Controls.Add(this.OpenFolderButton);
@@ -396,6 +421,8 @@ namespace Netrix.Forms
         private System.Windows.Forms.CheckBox HostsScopeCheckBox;
         private System.Windows.Forms.Label ScopeHintLabel;
         private System.Windows.Forms.GroupBox SourcesGroupBox;
+        private System.Windows.Forms.GroupBox AllowGroupBox;
+        private System.Windows.Forms.TextBox AllowTextBox;
         private System.Windows.Forms.CheckedListBox SourcesCheckedListBox;
         private System.Windows.Forms.Label SourceNameLabel;
         private System.Windows.Forms.TextBox SourceNameTextBox;

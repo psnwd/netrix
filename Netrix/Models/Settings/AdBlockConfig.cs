@@ -79,6 +79,11 @@ public class AdBlockConfig
     /// </summary>
     public List<AdBlockSource> Sources { get; set; } = CreateDefaultSources();
 
+    /// <summary>
+    ///     Domains that are never blocked, whatever the lists say (a store checkout, a login, ...)
+    /// </summary>
+    public List<string> Allow { get; set; } = new();
+
     public static List<AdBlockSource> CreateDefaultSources()
     {
         return new List<AdBlockSource>

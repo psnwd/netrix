@@ -59,6 +59,7 @@ public partial class AdBlockForm : Form
             (AddSourceButton, "Add the list, or update the list with the same URL."),
             (RemoveSourceButton, "Remove the selected list."),
             (ResetSourcesButton, "Put the built-in popular GitHub lists back."),
+            (AllowTextBox, "Domains that are never blocked, one per line. Subdomains are covered. Applied on the next update; Save triggers one."),
             (UpdateNowButton, "Download the ticked lists now and apply them."),
             (AutoUpdateCheckBox, "Refresh the block list in the background while Netrix is open."),
             (UpdateOnStartCheckBox, "Download the ticked lists each time Netrix opens."),
@@ -83,6 +84,7 @@ public partial class AdBlockForm : Form
         ProxyScopeCheckBox.Checked = Config.BlockProxy;
         DnsScopeCheckBox.Checked = Config.BlockDns;
         HostsScopeCheckBox.Checked = Config.BlockHosts;
+        AllowTextBox.Text = string.Join(Environment.NewLine, Config.Allow);
         AutoUpdateCheckBox.Checked = Config.AutoUpdate;
         UpdateOnStartCheckBox.Checked = Config.UpdateOnStart;
         IntervalHoursTextBox.Text = Config.UpdateIntervalHours.ToString();
@@ -117,12 +119,31 @@ public partial class AdBlockForm : Form
         Config.BlockProxy = ProxyScopeCheckBox.Checked;
         Config.BlockDns = DnsScopeCheckBox.Checked;
         Config.BlockHosts = HostsScopeCheckBox.Checked;
+        Config.Allow = ReadAllowList();
         Config.AutoUpdate = AutoUpdateCheckBox.Checked;
         Config.UpdateOnStart = UpdateOnStartCheckBox.Checked;
         Config.UpdateIntervalHours = hours;
         Config.DailyUpdate = DailyUpdateCheckBox.Checked;
         Config.DailyUpdateTime = DailyTimeTextBox.Text.Trim();
         return true;
+    }
+
+    /// <summary>
+    ///     One domain per line; blanks and duplicates are dropped, anything that is not a domain is ignored
+    /// </summary>
+    private List<string> ReadAllowList()
+    {
+        var result = new List<string>();
+        foreach (var line in AllowTextBox.Lines)
+        {
+            if (AdBlockService.NormalizeDomain(line) is not { } domain)
+                continue;
+
+            if (!result.Contains(domain, StringComparer.OrdinalIgnoreCase))
+                result.Add(domain);
+        }
+
+        return result;
     }
 
     private void LoadSources()
@@ -158,6 +179,11 @@ public partial class AdBlockForm : Form
         if (Config.Enabled && !File.Exists(AdBlockService.DomainsFile))
         {
             Log.Information("Ad blocker list is missing, starting the first download");
+            AdBlockService.UpdateInBackground();
+        }
+        else if (Config.Enabled)
+        {
+            // re-merge the cached lists so a new exception, source or scope applies now (a 304 is cheap)
             AdBlockService.UpdateInBackground();
         }
 
@@ -362,6 +388,7 @@ public partial class AdBlockForm : Form
         Config.BlockProxy = ProxyScopeCheckBox.Checked;
         Config.BlockDns = DnsScopeCheckBox.Checked;
         Config.BlockHosts = HostsScopeCheckBox.Checked;
+        Config.Allow = ReadAllowList();
         Config.AutoUpdate = AutoUpdateCheckBox.Checked;
         Config.UpdateOnStart = UpdateOnStartCheckBox.Checked;
         Config.UpdateIntervalHours = hours;

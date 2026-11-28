@@ -255,6 +255,11 @@ public static class AdBlockService
         var errors = new List<string>();
         var cache = LoadCache();
 
+        // the user's own exceptions win over every list, like the '@@' lines inside a list
+        foreach (var domain in Config.Allow)
+            if (NormalizeDomain(domain) is { } exception)
+                allowed.Add(exception);
+
         foreach (var source in sources)
         {
             progress?.Report(i18N.TranslateFormat("Downloading {0}...", source.Name));

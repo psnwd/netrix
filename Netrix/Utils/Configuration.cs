@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using Microsoft.VisualStudio.Threading;
 using Netrix.JsonConverter;
 using Netrix.Models;
+using Netrix.Services;
 
 namespace Netrix.Utils;
 
@@ -101,6 +102,15 @@ public static class Configuration
         settings.AdBlock.UpdateIntervalHours = Math.Clamp(settings.AdBlock.UpdateIntervalHours, 1, 720);
         if (!TimeOnly.TryParse(settings.AdBlock.DailyUpdateTime, out _))
             settings.AdBlock.DailyUpdateTime = "03:00";
+
+        settings.AdBlock.Allow ??= new List<string>();
+        var allow = new List<string>();
+        foreach (var domain in settings.AdBlock.Allow)
+            if (AdBlockService.NormalizeDomain(domain) is { } normalized &&
+                !allow.Contains(normalized, StringComparer.OrdinalIgnoreCase))
+                allow.Add(normalized);
+
+        settings.AdBlock.Allow = allow;
     }
 
     /// <summary>
