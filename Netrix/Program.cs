@@ -54,6 +54,7 @@ public static class Program
         }
 #endif
         // clean up old files
+        Updater.RecoverInterruptedUpdate(Global.NetrixDir);
         Updater.CleanOld(Global.NetrixDir);
 
         // pre-create directories

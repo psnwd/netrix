@@ -150,6 +150,9 @@ public partial class MainForm : Form
 
     private void MainForm_Load(object sender, EventArgs e)
     {
+        // the window exists: an update that was applied earlier did start, so it must not be rolled back
+        Updater.ClearUpdatePending(Global.NetrixDir);
+
         // Compute the target width for drawing the ComboBox
         RecordSize();
 

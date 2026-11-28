@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Diagnostics;
 using System.Text;
+using Netrix.Controllers;
 using Netrix.Models;
 using Netrix.Properties;
 using Netrix.Utils;
@@ -48,6 +49,8 @@ public class Updater
 
         try
         {
+            // if the new build never reaches its window, the next start finds this marker and restores *.old
+            MarkUpdatePending();
             MarkFilesOld();
 
             // move {tempDirectory}\extract\Netrix to install folder
@@ -57,7 +60,75 @@ public class Updater
         {
             Log.Error(e, "Apply update failed, rolling back");
             RollbackOld();
+            ClearUpdatePending(InstallDirectory);
             throw new MessageException(i18N.Translate("Update failed, the previous version was restored") + $"\n{e.Message}");
+        }
+    }
+
+    /// <summary>
+    ///     Written before the files of an update are replaced and deleted once the window is up. Finding it at
+    ///     start means the new build never got that far.
+    /// </summary>
+    private static string PendingUpdatePath(string installDirectory)
+    {
+        return Path.Combine(installDirectory, "data", "update-pending");
+    }
+
+    private void MarkUpdatePending()
+    {
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(InstallDirectory, "data"));
+            File.WriteAllText(PendingUpdatePath(InstallDirectory),
+                $"{UpdateChecker.Version}{Environment.NewLine}{DateTime.UtcNow:u}{Environment.NewLine}");
+        }
+        catch (Exception e)
+        {
+            Log.Warning(e, "Could not mark the update as pending");
+        }
+    }
+
+    internal static void ClearUpdatePending(string installDirectory)
+    {
+        try
+        {
+            File.Delete(PendingUpdatePath(installDirectory));
+        }
+        catch (Exception)
+        {
+            // nothing to clear, or the file is gone with the old install
+        }
+    }
+
+    /// <summary>
+    ///     Restore the files an interrupted update left as "*.old" when the previous start died before its
+    ///     window appeared. Runs before <see cref="CleanOld" />, which would delete those backups.
+    /// </summary>
+    /// <returns>true when files were restored</returns>
+    internal static bool RecoverInterruptedUpdate(string installDirectory)
+    {
+        var marker = PendingUpdatePath(installDirectory);
+        if (!File.Exists(marker))
+            return false;
+
+        try
+        {
+            var oldFiles = Directory.GetFiles(installDirectory, "*.old", SearchOption.AllDirectories);
+            foreach (var old in oldFiles)
+            {
+                var original = old[..^".old".Length];
+                File.Delete(original);
+                File.Move(old, original);
+            }
+
+            File.Delete(marker);
+            Log.Error("The previous update did not reach its window, restored {Count} file(s)", oldFiles.Length);
+            return oldFiles.Length > 0;
+        }
+        catch (Exception e)
+        {
+            Log.Error(e, "Restoring the previous version failed");
+            return false;
         }
     }
 
