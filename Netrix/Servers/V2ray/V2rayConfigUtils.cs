@@ -48,6 +48,12 @@ public static class V2rayConfigUtils
     }
 
     /// <summary>
+    ///     Largest rule set worth writing into the proxy config. Every entry becomes a JSON string and a
+    ///     matcher node at every start, so an 80 000 domain list is a multi megabyte config.
+    /// </summary>
+    private const int MaxProxyRules = 25_000;
+
+    /// <summary>
     ///     Block ad and tracker domains at the local proxy. Only the traffic that uses the SOCKS5
     ///     endpoint (host:port) is filtered, the hosts file covers direct traffic instead.
     /// </summary>
@@ -55,6 +61,16 @@ public static class V2rayConfigUtils
     {
         if (domains.Count == 0)
             return;
+
+        if (domains.Count > MaxProxyRules && AdBlockService.Config.BlockDns)
+        {
+            // The DNS block already refuses these names for everything that resolves through the tunnel; the
+            // proxy rule only adds coverage for clients that bypass DNS (DoH/QUIC) and costs a huge config
+            // plus a matcher at every start. Turning the DNS block off brings the rule back.
+            Log.Information("Ad blocker: proxy rule skipped, {Count} domains is above the {Limit} limit (DNS blocking covers them)",
+                domains.Count, MaxProxyRules);
+            return;
+        }
 
         var outbounds = v2rayConfig.outbounds.ToList();
         outbounds.Add(new Outbound { protocol = "blackhole", tag = "adblock" });
