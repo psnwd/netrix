@@ -50,9 +50,13 @@ public static class WebUtil
     ///     Conditional GET: sends the stored validators, so an unchanged file answers 304 with no body instead
     ///     of a few megabytes again. Returns the validators of the reply for the next call.
     /// </summary>
+    /// <param name="maxBytes">
+    ///     Stop reading past this size. Block list sources are user supplied URLs; a hostile one used to be
+    ///     read into a single string until the process ran out of memory.
+    /// </param>
     public static async Task<(HttpStatusCode Status, string Text, string? ETag, string? LastModified)>
         DownloadStringConditionalAsync(string url, string? etag, string? lastModified, int? timeout = null,
-            Encoding? encoding = null)
+            Encoding? encoding = null, int maxBytes = MaxListBytes)
     {
         using var cts = new CancellationTokenSource(timeout ?? DefaultGetTimeout);
         using var req = CreateRequest(url);
@@ -71,9 +75,36 @@ public static class WebUtil
 
         response.EnsureSuccessStatusCode();
 
+        if (response.Content.Headers.ContentLength is { } declared && declared > maxBytes)
+            throw TooLarge(declared, maxBytes);
+
         await using var input = await response.Content.ReadAsStreamAsync(cts.Token);
-        using var reader = new StreamReader(input, encoding ?? Encoding.UTF8);
-        return (response.StatusCode, await reader.ReadToEndAsync(cts.Token), newETag, newLastModified);
+        using var memory = new MemoryStream();
+        var buffer = new byte[81920];
+        long total = 0;
+        int read;
+        while ((read = await input.ReadAsync(buffer, cts.Token)) > 0)
+        {
+            total += read;
+            if (total > maxBytes)
+                throw TooLarge(total, maxBytes);
+
+            memory.Write(buffer, 0, read);
+        }
+
+        return (response.StatusCode, (encoding ?? Encoding.UTF8).GetString(memory.GetBuffer(), 0, (int)memory.Length),
+            newETag, newLastModified);
+    }
+
+    /// <summary>
+    ///     Largest body accepted from a user supplied list URL
+    /// </summary>
+    public const int MaxListBytes = 64 * 1024 * 1024;
+
+    private static InvalidOperationException TooLarge(long size, int maxBytes)
+    {
+        return new InvalidOperationException(
+            $"The response is {size} bytes, more than the {maxBytes / (1024 * 1024)} MB a list may be");
     }
 
     /// <summary>

@@ -110,5 +110,67 @@ namespace Tests
             }
             finally { proxy.Stop(); }
         }
+
+        [TestMethod]
+        public async Task StringConditional_ReturnsNotModifiedWithoutBody()
+        {
+            var (l, url) = Serve(c =>
+            {
+                c.Response.StatusCode = c.Request.Headers["If-None-Match"] == "\"v1\"" ? 304 : 200;
+                if (c.Response.StatusCode == 200)
+                {
+                    c.Response.Headers["ETag"] = "\"v1\"";
+                    var b = System.Text.Encoding.UTF8.GetBytes("list");
+                    c.Response.OutputStream.Write(b, 0, b.Length);
+                }
+                c.Response.Close();
+            });
+            try
+            {
+                var (code, text, etag, _) = await WebUtil.DownloadStringConditionalAsync(url, null, null, 5000);
+                Assert.AreEqual(HttpStatusCode.OK, code);
+                Assert.AreEqual("list", text);
+                Assert.AreEqual("\"v1\"", etag);
+
+                (code, text, _, _) = await WebUtil.DownloadStringConditionalAsync(url, etag, null, 5000);
+                Assert.AreEqual(HttpStatusCode.NotModified, code);
+                Assert.AreEqual(string.Empty, text);
+            }
+            finally
+            {
+                l.Stop();
+            }
+        }
+
+        [TestMethod]
+        public async Task StringConditional_RefusesABodyOverTheLimit()
+        {
+            var (l, url) = Serve(c =>
+            {
+                c.Response.SendChunked = true;
+                var chunk = new byte[64 * 1024];
+                for (var i = 0; i < 8; i++)
+                    c.Response.OutputStream.Write(chunk, 0, chunk.Length);
+                c.Response.Close();
+            });
+            try
+            {
+                var threw = false;
+                try
+                {
+                    await WebUtil.DownloadStringConditionalAsync(url, null, null, 5000, null, 100 * 1024);
+                }
+                catch (InvalidOperationException)
+                {
+                    threw = true;
+                }
+
+                Assert.IsTrue(threw, "a body over the limit must be refused");
+            }
+            finally
+            {
+                l.Stop();
+            }
+        }
     }
 }
