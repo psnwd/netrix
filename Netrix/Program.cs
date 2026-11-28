@@ -53,6 +53,9 @@ public static class Program
             Environment.Exit(2);
         }
 #endif
+        // a kill switch that was engaged when the process died must be lifted before anything else
+        KillSwitch.Recover();
+
         // clean up old files
         Updater.RecoverInterruptedUpdate(Global.NetrixDir);
         Updater.CleanOld(Global.NetrixDir);
