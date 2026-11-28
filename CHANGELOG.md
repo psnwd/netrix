@@ -18,7 +18,12 @@ All notable changes to Netrix. The format follows [Keep a Changelog](https://kee
 - `application.log` is capped at 10 MB with three parts.
 
 ### Fixed
-- A DNS or ad blocker question is now answerable from one dialog instead of the log.
+- **Security**: `Arguments.Format` joined values with spaces, so a server username or password from a subscription became extra flags on `pcap2socks.exe`, which runs as administrator. Values are quoted with the `CommandLineToArgvW` rules; mode flags are untouched.
+- **Security**: firewall rules were owned by a plain string prefix, so a sibling folder such as `Netrix-old` could lose its rules, and any `.exe` dropped into a user-writable `data\` got an inbound allow rule. Ownership is a path comparison on a directory boundary and content folders are skipped.
+- **Security**: `Utils.Open` passed a path as an unquoted `explorer.exe` argument; a comma or quote in a folder or mode name was parsed as explorer switches. The path now goes to ShellExecute directly.
+- Ad blocker: "Never block" and `@@` exceptions were subtracted with an exact match while blocking matches suffixes, so allowing `example.com` left `pagead2.example.com` blocked.
+- Ad blocker: a list read back from `data\adblock\domains.txt` was not re-validated before being written into the hosts file; invalid lines are now ignored and counted.
+- Web: a user supplied list URL was read into one string with no size limit; a body over 64 MB is now refused.
 
 ## [2.1.0] - 2026-11-29
 
