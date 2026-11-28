@@ -4,6 +4,22 @@ All notable changes to Netrix. The format follows [Keep a Changelog](https://kee
 
 ## [Unreleased]
 
+### Added
+- **Options > Diagnostics...**: four checks — DNS lookup, ad blocker in DNS, server TCP connection, and a real HTTPS round trip — each with its own duration, so "the tunnel is up but nothing loads" can be located instead of guessed from the log.
+- Ad blocker: **Never block** list; exceptions win over every source and are applied on Save.
+- Ad blocker: each source in the list shows its rule count, last success and last error.
+- DNS: **Strict** option on the AioDNS tab, which answers SERVFAIL instead of falling back to the ISP's resolver.
+
+### Changed
+- Ad blocker: sources are fetched with `If-None-Match`/`If-Modified-Since`. An unchanged list answers 304, comes from `data\adblock\cache` and costs no bandwidth, and a failed download falls back to that cached copy instead of silently shrinking the list.
+- Ad blocker: *Update list now* and the automatic refresh reload the running DNS service, so a new list no longer needs a tunnel restart.
+- Ad blocker: above 25 000 domains the v2ray routing rule is skipped when DNS blocking is on, because every entry is written into the proxy config and matched at start; the DNS block covers the same names.
+- Hotspot: a stale `PreferredPublicInterface` that points at an adapter which no longer exists is dropped on start, the same way stale tunnel routes are cleaned up.
+- `application.log` is capped at 10 MB with three parts.
+
+### Fixed
+- A DNS or ad blocker question is now answerable from one dialog instead of the log.
+
 ## [2.1.0] - 2026-11-29
 
 ### Added

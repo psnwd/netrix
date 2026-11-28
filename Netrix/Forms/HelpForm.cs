@@ -71,10 +71,25 @@ public class HelpForm : Form
             "- This PC through Netrix DNS|the answer inside Netrix's DNS service is NXDOMAIN, so every app whose lookups go through the tunnel is covered. The list is a hash lookup, so 200 000 entries cost nothing. Turns on with the tunnel.",
             "- If the tunnel cannot carry traffic|the configured resolver stops answering, so the DNS service falls back to the resolvers of the physical network adapter and its gateway. Lookups keep working instead of the whole PC losing DNS; those fallback answers are not filtered.",
             "- This PC (hosts file)|writes 0.0.0.0 entries to the Windows hosts file, so even apps that skip the tunnel are covered. Windows reads that file for every lookup, so it is limited to 5000 domains; a larger list is skipped and the previous block is removed.",
+            "- The hosts file has no wildcards|an entry blocks that exact name only. A list cannot be shortened to its parent domains without losing coverage, which is why a big list is not written there at all.",
+            "- Never block|exceptions you type in the dialog win over every list, for a store checkout or a login that a list got wrong. Save re-merges the cached lists, so it applies at once.",
             "# Updates",
-            "- Update list now|downloads and applies immediately.",
-            "- Update when Netrix opens|downloads the list at every launch. Off = only when it is missing or the timer is due.",
-            "- Auto update|refreshes every N hours, or daily at a time you choose."
+            "- Update list now|downloads and applies immediately, including the running DNS service.",
+            "- Update when Netrix opens|checks the lists at every launch. An unchanged list answers 304 and is not downloaded again.",
+            "- Auto update|refreshes every N hours, or daily at a time you choose.",
+            "- YouTube|in-stream ads come from the same hosts as the video, so no DNS or hosts blocker removes them. Use Brave Shields or uBlock Origin for that."
+        }),
+        ("Nothing loads", new[]
+        {
+            "Options > Diagnostics... runs four checks and prints each one with its duration, which is faster than reading logging\\application.log.",
+            "- DNS lookup|whether names resolve at all, and what the resolver of the moment answers.",
+            "- Ad blocker (DNS)|whether a known ad domain still resolves, i.e. whether the block list is in effect.",
+            "- Server connection|whether the server host resolves and accepts a TCP connection on its port.",
+            "- HTTPS through Netrix|a real request without a proxy argument, so it uses the same route and DNS as your apps.",
+            "# Reading the result",
+            "- DNS fails, server OK|the tunnel is up but its resolver does not answer: check the DNS tab and whether the server blocks DNS.",
+            "- Server fails|the server is down, the port is closed or the hostname is stale. Try another server.",
+            "- Everything passes but one app is broken|that app bypasses the tunnel, uses its own DNS-over-HTTPS, or ignores the system proxy."
         }),
         ("Status bar", new[]
         {
