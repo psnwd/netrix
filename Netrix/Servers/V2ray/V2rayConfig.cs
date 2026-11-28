@@ -8,6 +8,8 @@ public struct V2rayConfig
     public object[] inbounds { get; set; }
 
     public Outbound[] outbounds { get; set; }
+
+    public object? routing { get; set; }
 }
 
 public class User
@@ -26,6 +28,8 @@ public class User
 public class Outbound
 {
     public string protocol { get; set; }
+
+    public string tag { get; set; }
 
     public OutboundConfiguration settings { get; set; }
 

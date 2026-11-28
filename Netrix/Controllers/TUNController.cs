@@ -29,6 +29,43 @@ namespace Netrix.Controllers
         public string Name => "tun2socks";
         public string interfaceName => "netrix";
 
+        /// <summary>
+        ///     A Netrix that was killed instead of stopped leaves the tunnel's default route behind. The Wintun adapter
+        ///     comes back Disconnected, but its route keeps metric 1 and still beats the physical adapter, so every
+        ///     packet is sent into a dead interface until the route is gone: no DNS, no internet. Clear it before a
+        ///     tunnel is built, since the route is only ever ours (it points at our own tunnel gateway).
+        /// </summary>
+        public static void CleanupStaleRoutes()
+        {
+            var gateway = Global.Settings.TUNTAP.Gateway;
+            if (gateway.IsNullOrEmpty())
+                return;
+
+            foreach (var destination in new[] { "0.0.0.0", "1.1.1.1" })
+            {
+                var mask = destination == "1.1.1.1" ? "255.255.255.255" : "0.0.0.0";
+
+                try
+                {
+                    using var process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("route.exe")
+                    {
+                        Arguments = $"delete {destination} mask {mask} {gateway}",
+                        CreateNoWindow = true,
+                        UseShellExecute = false,
+                        RedirectStandardOutput = true,
+                        RedirectStandardError = true
+                    });
+
+                    if (process?.WaitForExit(3000) == false)
+                        Log.Debug("Stale route cleanup for {Destination} did not finish in time", destination);
+                }
+                catch (Exception e)
+                {
+                    Log.Debug(e, "Stale route cleanup for {Destination} failed", destination);
+                }
+            }
+        }
+
         public ModeFeature Features => ModeFeature.SupportSocks5Auth;
 
         public async Task StartAsync(Socks5Server server, Mode mode)
@@ -114,6 +151,10 @@ namespace Netrix.Controllers
             SetupRouteTable();
             Log.Information("Route table: {Count} rules in {Ms} ms", _mode.Handle.Count() + _mode.Bypass.Count(), routeTimer.ElapsedMilliseconds);
             SetupIPv6(tunIndex);
+
+            if (Global.Settings.ShareOverHotspot)
+                // not awaited: Windows needs seconds to bring the access point up, the proxy is already usable
+                _ = HotspotSharing.StartAsync(tunIndex);
         }
 
         // the bypass route for the server is IPv4 only, an IPv6 server would loop back into the tunnel
@@ -144,6 +185,7 @@ namespace Netrix.Controllers
             {
                 FreeAsync(),
                 Task.Run(ClearRouteTable),
+                HotspotSharing.StopAsync(),
                 _aioDnsController.StopAsync()
             };
 
@@ -186,17 +228,31 @@ namespace Netrix.Controllers
         {
             Global.MainForm.StatusText(i18N.Translate("Setup Route Table Rule"));
 
+            // one slow call here is what makes a start take minutes, so every step is timed
+            var stepTimer = System.Diagnostics.Stopwatch.StartNew();
+            void Step(string name)
+            {
+                Log.Debug("Route setup step {Step}: {Ms} ms", name, stepTimer.ElapsedMilliseconds);
+                stepTimer.Restart();
+            }
+
             var tunNetworkInterface = NetworkInterfaceUtils.Get(_tun.InterfaceIndex);
+            Step("tunnel adapter");
             // Server Address
             if (_serverRemoteAddress != null)
                 RouteUtils.CreateRoute(_outbound.FillTemplate(_serverRemoteAddress.ToString(), 32));
+            Step("server route");
 
             // Global Bypass IPs
             RouteUtils.CreateRouteFill(_outbound, _tunConfig.BypassIPs);
+            Step("bypass IP routes");
 
             // rule
             RouteUtils.CreateRouteFill(_tun, _mode.Handle);
+            Step("handle routes");
+
             RouteUtils.CreateRouteFill(_outbound, _mode.Bypass);
+            Step("bypass routes");
 
             // dns
 
@@ -214,9 +270,38 @@ namespace Netrix.Controllers
             {
                 RouteUtils.CreateRoute(_outbound.FillTemplate(Utils.Utils.GetHostFromUri(Global.Settings.AioDNS.ChinaDNS), 32));
                 RouteUtils.CreateRoute(_tun.FillTemplate(Utils.Utils.GetHostFromUri(Global.Settings.AioDNS.OtherDNS), 32));
+
+                // Windows only offers a connection in Settings > Mobile hotspot ("Share my internet connection
+                // from") once NCSI has validated it as an internet connection, and NCSI needs a DNS server on
+                // that interface. Without one the tunnel profile stays "local access" and the hotspot keeps
+                // sharing the physical adapter. Use the resolver of the adapter the tunnel runs over, so
+                // lookups still leave through the same server as before.
+                var tunDns = OutboundDns() ?? _tunConfig.DNS;
+                Try(() => tunNetworkInterface.SetDns(tunDns));
             }
 
+            Step("dns routes + adapter dns");
+
             NetworkInterfaceUtils.SetInterfaceMetric(_tun.InterfaceIndex, 0);
+            Step("interface metric");
+        }
+
+        /// <summary>
+        ///     Resolver of the physical adapter the tunnel runs over: NCSI resolves and probes through the
+        ///     tunnel, but the lookup itself is still answered by the network the tunnel leaves through.
+        /// </summary>
+        private string? OutboundDns()
+        {
+            try
+            {
+                return NetworkInterfaceUtils.Get(_outbound.InterfaceIndex).GetIPProperties().DnsAddresses
+                    .FirstOrDefault(d => d.AddressFamily == AddressFamily.InterNetwork)?.ToString();
+            }
+            catch (Exception e)
+            {
+                Log.Debug(e, "Outbound adapter DNS lookup failed");
+                return null;
+            }
         }
 
         /// <summary>

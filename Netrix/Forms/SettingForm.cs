@@ -54,6 +54,7 @@ public partial class SettingForm : BindingForm
             (TUNTAPDNSLabel, "DNS server used when custom DNS is on."),
             (TUNTAPDNSTextBox, "DNS server used when custom DNS is on."),
             (ProxyDNSCheckBox, "Send the custom DNS lookups through the proxy."),
+            (ShareOverHotspotCheckBox, "Start the Windows Wi-Fi hotspot from the tunnel, so devices that connect use the proxy. Off = Windows shares the physical adapter."),
             (GlobalBypassIPsButton, "IP addresses and ranges that never go through the proxy in any TUN mode, e.g. 192.168.1.0/24."),
             // V2Ray
             (XrayConeCheckBox, "Full cone NAT for UDP (better for games). The server must run Xray-core 1.3.0 or newer."),
@@ -184,6 +185,8 @@ public partial class SettingForm : BindingForm
             Global.Settings.TUNTAP.DNS);
 
         BindCheckBox(ProxyDNSCheckBox, b => Global.Settings.TUNTAP.ProxyDNS = b, Global.Settings.TUNTAP.ProxyDNS);
+
+        BindCheckBox(ShareOverHotspotCheckBox, b => Global.Settings.ShareOverHotspot = b, Global.Settings.ShareOverHotspot);
 
         #endregion
 

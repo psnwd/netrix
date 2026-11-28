@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Net;
 using Microsoft.VisualStudio.Threading;
 using Netrix.Interfaces;
 using Netrix.Models;
@@ -32,7 +33,7 @@ public static class MainController
         var sw = Stopwatch.StartNew();
         void Lap(string step) => Log.Information("Start step {Step}: {Ms} ms since click", step, sw.ElapsedMilliseconds);
 
-        if (await DnsUtils.LookupAsync(server.Hostname) == null)
+        if (await LookupServerAsync(server.Hostname) == null)
             throw new MessageException(i18N.Translate("Lookup Server hostname failed"));
         Lap("server DNS lookup");
 
@@ -43,8 +44,12 @@ public static class MainController
         Server = server;
         Mode = mode;
 
-        await Task.WhenAll(Task.Run(NativeMethods.RefreshDNSCache), Task.Run(Firewall.AddNetrixFwRules));
-        Lap("DNS cache + firewall rules");
+        // Neither step is needed for the tunnel to carry traffic, and both can block for minutes on a sick machine:
+        // the firewall library re-reads every rule through COM (1368 rules here took 160 s), and a DNS flush with
+        // an oversized hosts file froze every lookup on the machine for 32 s. Run them in the background, with
+        // their own timing, instead of holding up the start.
+        RunBackground("firewall rules", Firewall.AddNetrixFwRules);
+        Lap("background setup started");
 
         try
         {
@@ -53,7 +58,8 @@ public static class MainController
             if (modePort != null)
                 TryReleaseTcpPort((ushort)modePort, portName);
 
-            if (Server is Socks5Server socks5 && (!socks5.Auth() || ModeController.Features.HasFlag(ModeFeature.SupportSocks5Auth)))
+            if (Server is Socks5Server socks5 && (!socks5.Auth() || ModeController.Features.HasFlag(ModeFeature.SupportSocks5Auth)) &&
+                AdBlockService.ProxyBlockDomains().Count == 0)
             {
                 Socks5Server = socks5;
             }
@@ -97,6 +103,54 @@ public static class MainController
                     throw new MessageException($"{i18N.Translate("Unhandled Exception")}\n{e.Message}");
             }
         }
+    }
+
+    /// <summary>
+    ///     The server hostname is often a dynamic DNS name whose first lookup is slow while the resolver goes upstream
+    ///     (66 s was observed), and a single 3 s attempt just aborts the whole start. A timed out
+    ///     <c>GetHostAddressesAsync</c> keeps running and fills the system cache, so the short retries that follow it
+    ///     usually answer at once.
+    /// </summary>
+    private static async Task<IPAddress?> LookupServerAsync(string hostname)
+    {
+        // first attempt generous (covers a slow upstream), then cheap retries against the now warm cache
+        int[] timeouts = [20_000, 5_000, 5_000];
+
+        for (var attempt = 0; attempt < timeouts.Length; attempt++)
+        {
+            if (await DnsUtils.LookupAsync(hostname, timeout: timeouts[attempt]) is { } address)
+                return address;
+
+            if (attempt < timeouts.Length - 1)
+            {
+                Log.Warning("Lookup of server hostname {Hostname} timed out after {Ms} ms, retrying", hostname, timeouts[attempt]);
+                await Task.Delay(1000);
+            }
+        }
+
+        Log.Error("Server hostname {Hostname} could not be resolved", hostname);
+        return null;
+    }
+
+    /// <summary>
+    ///     Fire and forget with its own duration in the log: a start must not wait for it, but a slow one has to be
+    ///     visible instead of silently swallowing the time.
+    /// </summary>
+    private static void RunBackground(string name, Action action)
+    {
+        Task.Run(() =>
+        {
+            var sw = Stopwatch.StartNew();
+            try
+            {
+                action();
+                Log.Information("Background step {Step}: {Ms} ms", name, sw.ElapsedMilliseconds);
+            }
+            catch (Exception e)
+            {
+                Log.Warning(e, "Background step {Step} failed after {Ms} ms", name, sw.ElapsedMilliseconds);
+            }
+        }).Forget();
     }
 
     public static async Task StopAsync()

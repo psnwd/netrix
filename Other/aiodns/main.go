@@ -7,6 +7,8 @@ import (
 	"net/url"
 	"os"
 	"strings"
+	"sync/atomic"
+	"time"
 
 	"github.com/miekg/dns"
 )
@@ -19,6 +21,8 @@ const (
 	TYPE_LISN
 	TYPE_CDNS
 	TYPE_ODNS
+	TYPE_BLKC
+	TYPE_FDNS
 )
 
 var (
@@ -27,13 +31,32 @@ var (
 	ChinaDNS string
 	OtherDNS string
 
+	// BlockPath is a hosts/plain-domain list whose entries (and everything under them) answer
+	// NXDOMAIN. It replaces writing tens of thousands of lines into the Windows hosts file, where
+	// the resolver scans the file for every lookup.
+	BlockPath string
+
+	// Block is keyed by FQDN, so a lookup walks the labels of the name and stops at the first hit:
+	// the cost does not grow with the size of the list.
+	Block = map[string]struct{}{}
+
+	// FallbackDNS answers when the configured upstreams fail, which happens as soon as the tunnel
+	// cannot carry traffic. Without it the whole machine loses DNS, because every lookup comes here.
+	FallbackDNS []string
+
 	CDNS = dns.Client{}
 	ODNS = dns.Client{}
+	FBC  = dns.Client{Net: "udp", Timeout: 3 * time.Second}
+
+	fallbackUses atomic.Int64
 
 	mux       *dns.ServeMux  = nil
 	tcpSocket net.Listener   = nil
 	udpSocket net.PacketConn = nil
 )
+
+// aiodns_dial: TYPE_BLKC hands over the block list path, TYPE_FDNS a comma separated fallback list,
+// empty string turns either off
 
 //export aiodns_dial
 func aiodns_dial(name int, value *C.char) bool {
@@ -43,8 +66,20 @@ func aiodns_dial(name int, value *C.char) bool {
 		Listen = ""
 		ChinaDNS = ""
 		OtherDNS = ""
+		BlockPath = ""
+		Block = map[string]struct{}{}
+		FallbackDNS = nil
 	case TYPE_LIST:
 		Path = C.GoString(value)
+	case TYPE_BLKC:
+		BlockPath = C.GoString(value)
+	case TYPE_FDNS:
+		FallbackDNS = nil
+		for _, s := range strings.Split(C.GoString(value), ",") {
+			if s = strings.TrimSpace(s); s != "" {
+				FallbackDNS = append(FallbackDNS, s)
+			}
+		}
 	case TYPE_LISN:
 		Listen = C.GoString(value)
 	case TYPE_CDNS:
@@ -90,6 +125,9 @@ func aiodns_dial(name int, value *C.char) bool {
 
 //export aiodns_init
 func aiodns_init() bool {
+	// a missing or broken block list must never stop DNS: the machine would lose all name resolution
+	loadBlockList(BlockPath)
+
 	mux = dns.NewServeMux()
 	if Path != "" {
 		file, err := os.Open(Path)
@@ -143,6 +181,128 @@ func aiodns_free() {
 	mux = nil
 }
 
+// loadBlockList fills Block from a hosts / plain domain list. An unreadable or empty list is only
+// logged: blocking is a bonus and must never cost the machine its name resolution.
+func loadBlockList(path string) {
+	Block = map[string]struct{}{}
+	if path == "" {
+		return
+	}
+
+	file, err := os.Open(path)
+	if err != nil {
+		fmt.Printf("[aiodns][block] os.Open: %v\n", err)
+		return
+	}
+	defer file.Close()
+
+	scan := bufio.NewScanner(file)
+	scan.Buffer(make([]byte, 0, 64*1024), 1024*1024)
+	for scan.Scan() {
+		line := strings.ToLower(strings.TrimSpace(scan.Text()))
+		if line == "" || line[0] == '#' || line[0] == '!' || line[0] == ';' {
+			continue
+		}
+
+		// hosts syntax: "0.0.0.0 ads.example.com"
+		if fields := strings.Fields(line); len(fields) >= 2 {
+			if net.ParseIP(fields[0]) == nil {
+				continue
+			}
+			line = fields[1]
+		}
+
+		Block[dns.Fqdn(line)] = struct{}{}
+	}
+
+	if err := scan.Err(); err != nil {
+		fmt.Printf("[aiodns][block] scan: %v\n", err)
+	}
+
+	fmt.Printf("[aiodns] Block list: %d domains\n", len(Block))
+}
+
+// isBlocked walks the labels: ads.example.com checks ads.example.com, example.com, com. The map is
+// keyed by name, so the cost per lookup stays the same however long the list is.
+func isBlocked(name string) bool {
+	if len(Block) == 0 {
+		return false
+	}
+
+	name = strings.ToLower(name)
+	for off, end := 0, false; !end; off, end = dns.NextLabel(name, off) {
+		if _, ok := Block[name[off:]]; ok {
+			return true
+		}
+	}
+
+	return false
+}
+
+func blockedQuery(m *dns.Msg) bool {
+	return len(m.Question) > 0 && isBlocked(m.Question[0].Name)
+}
+
+// exchangeWithFallback answers from the primary upstream and, when that fails, from the resolvers
+// passed with TYPE_FDNS. The upstream of this service is usually routed through the tunnel; when the
+// tunnel cannot carry traffic every lookup failed and the machine had no DNS at all.
+func exchangeWithFallback(c *dns.Client, m *dns.Msg, primary string) (*dns.Msg, error) {
+	r, err := exchange(c, m, primary)
+	if err == nil {
+		return r, nil
+	}
+
+	for _, addr := range FallbackDNS {
+		// a fallback that points back at this listener would loop until every query times out
+		if addr == primary || isThisListener(addr) {
+			continue
+		}
+
+		fr, ferr := exchange(&FBC, m, addr)
+		if ferr != nil {
+			continue
+		}
+
+		if n := fallbackUses.Add(1); n == 1 || n%50 == 0 {
+			fmt.Printf("[aiodns] %s failed, %d answer(s) taken from fallback %s\n", primary, n, addr)
+		}
+
+		return fr, nil
+	}
+
+	return r, err
+}
+
+func isThisListener(addr string) bool {
+	ah, ap, err := net.SplitHostPort(addr)
+	if err != nil {
+		return false
+	}
+
+	lh, lp, err := net.SplitHostPort(Listen)
+	if err != nil {
+		return false
+	}
+
+	return ap == lp && (strings.EqualFold(ah, lh) || isLoopback(ah) && isLoopback(lh))
+}
+
+func isLoopback(host string) bool {
+	host = strings.Trim(host, "[]")
+	if strings.EqualFold(host, "localhost") || host == "::1" {
+		return true
+	}
+
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
+}
+
+func handleBlocked(w dns.ResponseWriter, m *dns.Msg) {
+	r := new(dns.Msg)
+	r.SetRcode(m, dns.RcodeNameError)
+	_ = w.WriteMsg(r)
+}
+
 func handleServerName(w dns.ResponseWriter, m *dns.Msg) {
 	r := new(dns.Msg)
 	r.SetReply(m)
@@ -161,7 +321,12 @@ func handleServerName(w dns.ResponseWriter, m *dns.Msg) {
 }
 
 func handleChinaDNS(w dns.ResponseWriter, m *dns.Msg) {
-	r, err := exchange(&CDNS, m, ChinaDNS)
+	if blockedQuery(m) {
+		handleBlocked(w, m)
+		return
+	}
+
+	r, err := exchangeWithFallback(&CDNS, m, ChinaDNS)
 	if err != nil {
 		fmt.Printf("[aiodns] handleChinaDNS: %v\n", err)
 
@@ -174,7 +339,12 @@ func handleChinaDNS(w dns.ResponseWriter, m *dns.Msg) {
 }
 
 func handleOtherDNS(w dns.ResponseWriter, m *dns.Msg) {
-	r, err := exchange(&ODNS, m, OtherDNS)
+	if blockedQuery(m) {
+		handleBlocked(w, m)
+		return
+	}
+
+	r, err := exchangeWithFallback(&ODNS, m, OtherDNS)
 	if err != nil {
 		fmt.Printf("[aiodns] handleOtherDNS: %v\n", err)
 

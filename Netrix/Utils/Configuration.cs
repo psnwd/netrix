@@ -1,4 +1,4 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.VisualStudio.Threading;
 using Netrix.JsonConverter;
@@ -88,6 +88,37 @@ public static class Configuration
 
         settings.AioDNS.ChinaDNS = DnsUtils.AppendPort(settings.AioDNS.ChinaDNS);
         settings.AioDNS.OtherDNS = DnsUtils.AppendPort(settings.AioDNS.OtherDNS);
+
+        settings.AdBlock ??= new AdBlockConfig();
+        settings.AdBlock.Sources ??= AdBlockConfig.CreateDefaultSources();
+        settings.AdBlock.Sources.RemoveAll(s => string.IsNullOrWhiteSpace(s.Url));
+        foreach (var source in settings.AdBlock.Sources)
+        {
+            source.Url = MigrateHageziUrl(source.Url.Trim());
+            source.Name = string.IsNullOrWhiteSpace(source.Name) ? source.Url : source.Name.Trim();
+        }
+
+        settings.AdBlock.UpdateIntervalHours = Math.Clamp(settings.AdBlock.UpdateIntervalHours, 1, 720);
+        if (!TimeOnly.TryParse(settings.AdBlock.DailyUpdateTime, out _))
+            settings.AdBlock.DailyUpdateTime = "03:00";
+    }
+
+    /// <summary>
+    ///     hagezi moved the plain lists from <c>domains/name.txt</c> to <c>wildcard/name-onlydomains.txt</c>;
+    ///     the old paths answer 404, so a saved source would fail on every update.
+    /// </summary>
+    internal static string MigrateHageziUrl(string url)
+    {
+        const string oldPrefix = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/domains/";
+        const string newPrefix = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/";
+        if (!url.StartsWith(oldPrefix, StringComparison.OrdinalIgnoreCase))
+            return url;
+
+        var name = url[oldPrefix.Length..].Trim('/');
+        if (name.EndsWith(".txt", StringComparison.OrdinalIgnoreCase))
+            name = name[..^4];
+
+        return newPrefix + name + "-onlydomains.txt";
     }
 
     /// <summary>

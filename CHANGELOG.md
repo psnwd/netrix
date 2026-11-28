@@ -2,6 +2,28 @@
 
 All notable changes to Netrix. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+## [2.1.0] - 2026-11-29
+
+### Added
+- **Built-in ad blocker** (Options > Ad Blocker..., off by default). Merges popular public lists (StevenBlack, AdAway, hagezi, 1Hosts, ...) plus any custom hosts/domain/AdGuard URL, caches the result in `data\adblock\domains.txt`, and applies it in three places: traffic through the local proxy (host:port, via a v2ray router rule and TLS/HTTP sniffing for TUN), Netrix's own DNS service (NXDOMAIN, a map lookup so the list size costs nothing), and optionally this PC through the Windows hosts file (capped at 5000 domains, which is what the file can take). Includes a manual *Update list now* button, auto update every N hours or daily at a chosen time, and an on-start refresh when the list is missing or overdue.
+- **Share over Wi-Fi hotspot** (Settings > WinTUN, off by default): starts the Windows hotspot from the tunnel, so devices that join it browse through the proxy. Windows never offers a Wintun adapter in the Mobile hotspot list, so Netrix writes the tunnel as the hotspot's public interface (`PreferredPublicInterface`) and starts tethering from its own connection profile; on Stop it stops the hotspot it started and restores the previous interface.
+- TUN mode now gives the tunnel adapter a DNS server (the resolver of the physical adapter it runs over), which is what Windows needs to report the tunnel as a working internet connection.
+
+### Changed
+- Target framework `net10.0-windows10.0.19041.0` for the Windows SDK projections used by the hotspot API.
+- Ad blocker: blocking through the Windows hosts file is now opt-in and is skipped when the merged list is larger than 5000 domains. Merging StevenBlack and AdAway gives about 82 000 domains, and Windows resolves every name through that file: a DNS cache flush then took 32 s and each fresh lookup hundreds of ms, so the machine behaved as if it had no network at all. Such a list is removed from the hosts file automatically (proxy blocking still covers the same domains).
+- Ad blocker: a new **This PC through Netrix DNS** scope blocks in `aiodns` instead of the hosts file. The merged list is loaded into a map and a query walks its own labels, so 82 000 or 200 000 entries cost the same as one; a blocked name is answered with NXDOMAIN. This covers every app whose lookups go through the tunnel, which is the whole point of TUN mode, and it is on by default.
+- hagezi sources point at `wildcard/<name>-onlydomains.txt`; the old `domains/<name>.txt` paths answer 404. Saved settings are migrated on load.
+
+### Fixed
+- DNS service: a tunnel that cannot carry traffic used to take the machine's name resolution down with it, because both upstreams are routed through the tunnel. Lookups now fall back to the resolvers of the physical adapter and then its gateway (never back into the service itself), instead of every query timing out.
+- Ad blocker: the refresh on start ran while the tunnel was still being built, so a source could fail with "no data" (AdAway did) and be dropped for that run. It now waits 10 s, and a source that fails at the connection level is retried once after 8 s.
+- Ad blocker: a failed list download was retried every 30 s for the whole session, re-downloading and re-parsing megabytes each time. Retries now back off from 5 min to 2 h and reset on success.
+- Start no longer runs `DnsFlushResolverCache`, which blocked every lookup on the machine while an oversized hosts file existed.
+- Share over Wi-Fi hotspot: awaiting the WinRT tethering operation threw `NullReferenceException` from the awaiter, so the hotspot never started; the call now goes through a Task with its own error handling.
+
 ## [2.0.0] - 2026-10-11
 
 Netrix is a fork of [Netch](https://github.com/NetchX/Netch) 1.9.7 by AmazingDM and contributors. Version 2.0.0 moves the project to .NET 10, rebuilds the bundled helper programs from source, and adds a new name, logo, documentation and tests.
@@ -59,3 +81,4 @@ Netrix is a fork of [Netch](https://github.com/NetchX/Netch) 1.9.7 by AmazingDM 
 - The Chinese issue templates and the JetBrains sponsor block.
 
 [2.0.0]: https://github.com/psnwd/netrix/releases/tag/2.0.0
+[2.1.0]: https://github.com/psnwd/netrix/releases/tag/v2.1.0

@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-2.0.0-2f81f7" />
+  <img alt="Version" src="https://img.shields.io/badge/version-2.1.0-2f81f7" />
   <img alt="Platform" src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011%20x64-0078d4" />
   <img alt=".NET" src="https://img.shields.io/badge/.NET-10-512bd4" />
   <img alt="License" src="https://img.shields.io/badge/license-GPLv3-green" />
@@ -66,6 +66,7 @@
 - **Speed and usage** in the status bar: download and upload shown separately in TUN mode
 - **Quick-start profiles**: save a server and a mode under a name, then start with one click. Click to use, Ctrl+Click to save, Shift+Click to delete
 - **Local DNS** (AioDNS) with a response cache, or your own DNS server
+- **Built-in ad blocker** (Options > Ad Blocker): merges public block lists and applies them to traffic through the local proxy and/or to the Windows hosts file, with manual and scheduled updates
 - **UDP** relayed through the proxy, with FullCone NAT when the server supports it
 - **Safe updates**: the app only installs a release signed with the project key, checks the file hash, and rolls back if applying the update fails
 - **Built-in help, tooltips and keyboard shortcuts** (Enter saves Settings, Esc closes small windows)
@@ -111,7 +112,7 @@ Next to `Netrix.exe`:
 
 | Folder | Contents |
 |---|---|
-| `data\` | Settings and server list. Back this up |
+| `data\` | Settings and server list. Back this up. `data\adblock\` holds the ad blocker list and a hosts backup |
 | `mode\` | Mode files, editable as text or JSON |
 | `logging\` | Logs, including `tun2socks.log` |
 | `bin\` | Helper programs and drivers |

@@ -43,6 +43,7 @@ public class HelpForm : Form
             "A virtual network adapter. All traffic of the PC goes through it, including IPv6.",
             "- Skips by IP address, not by program.|Handle = IPs to proxy, Bypass = IPs to skip (1.2.3.0/24).",
             "- Settings > TUN tab > Global Bypass IPs|skips IPs in every TUN mode.",
+            "- Settings > TUN tab > Share over Wi-Fi hotspot|starts the Windows hotspot from the tunnel, so phones and TVs that join it use the proxy. Off by default.",
             "# Share",
             "Shares the proxy with other devices on your network. Needs Npcap.",
             "# Web",
@@ -59,6 +60,22 @@ public class HelpForm : Form
             "- If the server has no IPv6, Netrix rejects IPv6 connections so apps fall back to IPv4 at once.",
             "- To keep IPv6 out of the tunnel, set ProxyIPv6 to false in the TUNTAP section of data\\settings.json."
         }),
+        ("Ad blocker", new[]
+        {
+            "Options > Ad Blocker... blocks ad, tracker and malware domains. It is off by default.",
+            "# Block lists",
+            "- Built-in lists|popular public lists (StevenBlack, AdAway, hagezi, 1Hosts, ...). Tick the ones to merge.",
+            "- Own list|a hosts, plain-domain or AdGuard style URL. The merged list is cached in data\\adblock\\domains.txt.",
+            "# Where it applies",
+            "- Traffic through this proxy (host:port)|filters apps that use Netrix's local proxy. Takes effect on the next Start.",
+            "- This PC through Netrix DNS|the answer inside Netrix's DNS service is NXDOMAIN, so every app whose lookups go through the tunnel is covered. The list is a hash lookup, so 200 000 entries cost nothing. Turns on with the tunnel.",
+            "- If the tunnel cannot carry traffic|the configured resolver stops answering, so the DNS service falls back to the resolvers of the physical network adapter and its gateway. Lookups keep working instead of the whole PC losing DNS; those fallback answers are not filtered.",
+            "- This PC (hosts file)|writes 0.0.0.0 entries to the Windows hosts file, so even apps that skip the tunnel are covered. Windows reads that file for every lookup, so it is limited to 5000 domains; a larger list is skipped and the previous block is removed.",
+            "# Updates",
+            "- Update list now|downloads and applies immediately.",
+            "- Update when Netrix opens|downloads the list at every launch. Off = only when it is missing or the timer is due.",
+            "- Auto update|refreshes every N hours, or daily at a time you choose."
+        }),
         ("Status bar", new[]
         {
             "# NAT type",
@@ -74,7 +91,7 @@ public class HelpForm : Form
         ("Files", new[]
         {
             "Folders next to Netrix.exe:",
-            "- data|settings and server list. Back this up.",
+            "- data|settings and server list. data\\adblock holds the block list and a hosts backup.",
             "- mode|mode files, editable as text or JSON.",
             "- logging|logs, including tun2socks.log.",
             "- bin|helper programs and drivers."

@@ -13,7 +13,7 @@ using Netrix.Controllers;
 [assembly: AssemblyCopyright(UpdateChecker.Copyright)]
 [assembly: AssemblyTrademark("")]
 [assembly: AssemblyCulture("")]
-[assembly: System.Runtime.Versioning.SupportedOSPlatformAttribute("Windows8.1")]
+[assembly: System.Runtime.Versioning.SupportedOSPlatformAttribute("Windows10.0.10240.0")]
 [assembly: Fody.ConfigureAwait(false)]
 [assembly: System.Runtime.CompilerServices.InternalsVisibleTo("Tests")]
 

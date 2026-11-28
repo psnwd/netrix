@@ -7,7 +7,7 @@
     ".*"
   ],
   "bypass": [
-    "\Netrix\\",
+    "\\Netrix\\",
     "qbittorrent.exe",
     "utorrent.exe",
     "steam.exe",

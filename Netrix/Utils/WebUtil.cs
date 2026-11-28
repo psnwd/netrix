@@ -14,6 +14,10 @@ public static class WebUtil
     // system proxy by default, same as WebRequest
     private static readonly HttpClient Client = new() { Timeout = Timeout.InfiniteTimeSpan };
 
+    // redirects kept visible: some checks are answered by the redirect itself
+    private static readonly HttpClient RedirectClient =
+        new(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = Timeout.InfiniteTimeSpan };
+
     private static int DefaultGetTimeout => Global.Settings.RequestTimeout;
 
     public static HttpRequestMessage CreateRequest(string url, int? timeout = null, string? userAgent = null)
@@ -40,6 +44,23 @@ public static class WebUtil
         await using var input = await response.Content.ReadAsStreamAsync(cts.Token);
         using var reader = new StreamReader(input, encoding ?? Encoding.UTF8);
         return (response.StatusCode, await reader.ReadToEndAsync(cts.Token));
+    }
+
+    /// <summary>
+    ///     Redirect target of <paramref name="url" /> without following it (the shared client follows redirects).
+    ///     Used where the redirect itself carries the information, e.g. GitHub's /releases/latest → /releases/tag/x.
+    /// </summary>
+    public static async Task<Uri?> GetRedirectLocationAsync(string url, int? timeout = null)
+    {
+        using var cts = new CancellationTokenSource(timeout ?? DefaultGetTimeout);
+        using var req = CreateRequest(url);
+        using var response = await RedirectClient.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, cts.Token);
+
+        if (response.Headers.Location is not { } location)
+            return null;
+
+        // Location may be relative to the request
+        return location.IsAbsoluteUri ? location : new Uri(new Uri(url), location);
     }
 
     public static Task DownloadFileAsync(string address, string fileFullPath, IProgress<int>? progress = null)

@@ -17,6 +17,11 @@ public class Setting
     public AioDNSConfig AioDNS { get; set; } = new();
 
     /// <summary>
+    ///     Built-in ad blocker
+    /// </summary>
+    public AdBlockConfig AdBlock { get; set; } = new();
+
+    /// <summary>
     ///     Whether to check for beta updates
     /// </summary>
     public bool CheckBetaUpdate { get; set; } = false;
@@ -95,6 +100,11 @@ public class Setting
     ///     Server test method: false = ICMPing, true = TCPing
     /// </summary>
     public bool ServerTCPing { get; set; } = true;
+
+    /// <summary>
+    ///     Start the Windows Wi-Fi hotspot from the tunnel, so connected devices use the proxy
+    /// </summary>
+    public bool ShareOverHotspot { get; set; } = false;
 
     /// <summary>
     ///     SOCKS5 local port

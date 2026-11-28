@@ -57,6 +57,7 @@ public partial class MainForm : Form
         Tips.Set("Netrix version. Click to open the releases page.", VersionLabel);
 
         AddAddServerToolStripMenuItems();
+        AddAdBlockerToolStripMenuItem();
 
         #region i18N Translations
 
@@ -90,6 +91,28 @@ public partial class MainForm : Form
         }
     }
 
+    private void AddAdBlockerToolStripMenuItem()
+    {
+        var control = new ToolStripMenuItem
+        {
+            Name = "AdBlockerToolStripMenuItem",
+            Size = new Size(243, 22),
+            Text = "Ad Blocker..."
+        };
+
+        _mainFormText.Add(control.Name, new[] { "Ad Blocker..." });
+        control.Click += AdBlockerToolStripMenuItem_Click;
+        OptionsToolStripMenuItem.DropDownItems.Insert(0, control);
+    }
+
+    private void AdBlockerToolStripMenuItem_Click(object? sender, EventArgs e)
+    {
+        Hide();
+        new AdBlockForm().ShowDialog();
+        Show();
+        AdBlockService.Reschedule();
+    }
+
     private void MainForm_Load(object sender, EventArgs e)
     {
         // Compute the target width for drawing the ComboBox
@@ -110,6 +133,10 @@ public partial class MainForm : Form
         // Load quick-start profiles
         LoadProfiles();
 
+        // A previous Netrix that was killed left its default route pointing at a dead adapter: the machine has no
+        // internet at all until it is gone, so clear it before anything (including the auto start) runs
+        TUNController.CleanupStaleRoutes();
+
         // Check for updates
         if (Global.Settings.CheckUpdateWhenOpened)
             CheckUpdateAsync().Forget();
@@ -121,6 +148,9 @@ public partial class MainForm : Form
         // Start the proxy when the app opens by raising a click on the Start button
         if (Global.Settings.StartWhenOpened)
             ControlButton.PerformClick();
+
+        // Refresh the block list when it is missing or outdated, then schedule the next refresh
+        AdBlockService.Start();
 
         Program.SingleInstance.StartListening(Program.SingleInstance_MessageReceived);
     }
@@ -1394,7 +1424,14 @@ public partial class MainForm : Form
         try
         {
             UpdateChecker.NewVersionFound += OnUpdateCheckerOnNewVersionFound;
-            await UpdateChecker.CheckAsync(Global.Settings.CheckBetaUpdate);
+            if (!await UpdateChecker.CheckAsync(Global.Settings.CheckBetaUpdate))
+            {
+                // The first check runs while the network is still settling (the tunnel may not be up yet), and on
+                // a flaky link that attempt fails outright; one late retry is enough to get the real answer.
+                await Task.Delay(TimeSpan.FromMinutes(1));
+                await UpdateChecker.CheckAsync(Global.Settings.CheckBetaUpdate);
+            }
+
             if (Flags.AlwaysShowNewVersionFound)
                 OnUpdateCheckerOnNewVersionFound(null!, null!);
         }

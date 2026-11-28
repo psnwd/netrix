@@ -76,6 +76,7 @@ namespace Netrix.Forms
             this.UseCustomDNSCheckBox = new System.Windows.Forms.CheckBox();
             this.ProxyDNSCheckBox = new System.Windows.Forms.CheckBox();
             this.GlobalBypassIPsButton = new System.Windows.Forms.Button();
+            this.ShareOverHotspotCheckBox = new System.Windows.Forms.CheckBox();
             this.v2rayTabPage = new System.Windows.Forms.TabPage();
             this.XrayConeCheckBox = new System.Windows.Forms.CheckBox();
             this.TLSAllowInsecureCheckBox = new System.Windows.Forms.CheckBox();
@@ -459,6 +460,7 @@ namespace Netrix.Forms
             this.WinTUNTabPage.BackColor = System.Drawing.SystemColors.ButtonFace;
             this.WinTUNTabPage.Controls.Add(this.WinTUNGroupBox);
             this.WinTUNTabPage.Controls.Add(this.GlobalBypassIPsButton);
+            this.WinTUNTabPage.Controls.Add(this.ShareOverHotspotCheckBox);
             this.WinTUNTabPage.Location = new System.Drawing.Point(4, 29);
             this.WinTUNTabPage.Name = "WinTUNTabPage";
             this.WinTUNTabPage.Padding = new System.Windows.Forms.Padding(3);
@@ -584,6 +586,16 @@ namespace Netrix.Forms
             this.GlobalBypassIPsButton.Text = "Global Bypass IPs";
             this.GlobalBypassIPsButton.UseVisualStyleBackColor = true;
             this.GlobalBypassIPsButton.Click += new System.EventHandler(this.GlobalBypassIPsButton_Click);
+            // 
+            // ShareOverHotspotCheckBox
+            // 
+            this.ShareOverHotspotCheckBox.AutoSize = true;
+            this.ShareOverHotspotCheckBox.Location = new System.Drawing.Point(146, 202);
+            this.ShareOverHotspotCheckBox.Name = "ShareOverHotspotCheckBox";
+            this.ShareOverHotspotCheckBox.Size = new System.Drawing.Size(170, 21);
+            this.ShareOverHotspotCheckBox.TabIndex = 2;
+            this.ShareOverHotspotCheckBox.Text = "Share over Wi-Fi hotspot";
+            this.ShareOverHotspotCheckBox.UseVisualStyleBackColor = true;
             // 
             // v2rayTabPage
             // 
@@ -1051,6 +1063,7 @@ namespace Netrix.Forms
         private System.Windows.Forms.Label TUNTAPAddressLabel;
         private System.Windows.Forms.TextBox TUNTAPAddressTextBox;
         private System.Windows.Forms.Button GlobalBypassIPsButton;
+        private System.Windows.Forms.CheckBox ShareOverHotspotCheckBox;
         private System.Windows.Forms.CheckBox FilterDNSCheckBox;
         private System.Windows.Forms.Button ControlButton;
         private System.Windows.Forms.FlowLayoutPanel flowLayoutPanel1;

@@ -1,4 +1,5 @@
 ﻿using Netrix.Models;
+using Netrix.Services;
 using Netrix.Utils;
 
 #pragma warning disable VSTHRD200
@@ -9,6 +10,9 @@ public static class V2rayConfigUtils
 {
     public static async Task<V2rayConfig> GenerateClientConfigAsync(Server server)
     {
+        var adBlockDomains = AdBlockService.ProxyBlockDomains();
+        var adBlock = adBlockDomains.Count > 0;
+
         var v2rayConfig = new V2rayConfig
         {
             inbounds = new object[]
@@ -22,14 +26,56 @@ public static class V2rayConfigUtils
                     {
                         auth = "noauth",
                         udp = true
-                    }
+                    },
+                    // TUN mode dials by IP after its own DNS lookup, so read the domain from TLS/HTTP
+                    // to match the block rules there too
+                    sniffing = adBlock
+                        ? new
+                        {
+                            enabled = true,
+                            destOverride = new[] { "http", "tls" }
+                        }
+                        : null
                 }
             }
         };
 
         v2rayConfig.outbounds = new[] { await outbound(server) };
 
+        AddAdBlockRouting(ref v2rayConfig, adBlockDomains);
+
         return v2rayConfig;
+    }
+
+    /// <summary>
+    ///     Block ad and tracker domains at the local proxy. Only the traffic that uses the SOCKS5
+    ///     endpoint (host:port) is filtered, the hosts file covers direct traffic instead.
+    /// </summary>
+    private static void AddAdBlockRouting(ref V2rayConfig v2rayConfig, IReadOnlyCollection<string> domains)
+    {
+        if (domains.Count == 0)
+            return;
+
+        var outbounds = v2rayConfig.outbounds.ToList();
+        outbounds.Add(new Outbound { protocol = "blackhole", tag = "adblock" });
+        v2rayConfig.outbounds = outbounds.ToArray();
+
+        v2rayConfig.routing = new
+        {
+            domainStrategy = "AsIs",
+            domainMatcher = "mph",
+            rules = new[]
+            {
+                new
+                {
+                    type = "field",
+                    outboundTag = "adblock",
+                    domain = domains.Select(d => "domain:" + d).ToArray()
+                }
+            }
+        };
+
+        Log.Information("Ad blocker: {Count} domains are blocked at the proxy", domains.Count);
     }
 
     private static async Task<Outbound> outbound(Server server)
