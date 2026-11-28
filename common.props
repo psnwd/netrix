@@ -5,5 +5,9 @@
         <Platforms>x64</Platforms>
         <LangVersion>latest</LangVersion>
         <Nullable>enable</Nullable>
+
+        <!-- pin the transitive graph in packages.lock.json; CI restores exactly what is committed -->
+        <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+        <RestoreLockedMode Condition="'$(GITHUB_ACTIONS)' == 'true'">true</RestoreLockedMode>
     </PropertyGroup>
 </Project>
