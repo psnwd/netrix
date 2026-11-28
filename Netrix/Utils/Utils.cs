@@ -16,12 +16,14 @@ public static class Utils
     {
         try
         {
-            Process.Start(new ProcessStartInfo
-            {
-                FileName = "explorer.exe",
-                Arguments = path,
-                UseShellExecute = true
-            });
+            // ShellExecute handles folders, files and URLs alike. Passing the path as an argument to
+            // explorer.exe meant a comma or a quote in it was parsed as a switch of its own.
+            var target = Uri.TryCreate(path, UriKind.Absolute, out var uri) &&
+                         (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps)
+                ? path
+                : Path.GetFullPath(path, Global.NetrixDir);
+
+            Process.Start(new ProcessStartInfo(target) { UseShellExecute = true });
         }
         catch (Exception e)
         {
