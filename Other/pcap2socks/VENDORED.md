@@ -19,3 +19,20 @@ Changes against upstream:
 
 Checked: 11 upstream unit tests pass; `--help` and `-V` output and the argument errors match the old v0.6.2 release exe, and both stop at the
 same place when no adapter list is available. **Not checked:** capturing and forwarding real traffic (needs Npcap and a game console or second device).
+
+### Argument injection from a server entry (audit, 2026-11-29)
+
+`PcapController` builds the command line from the selected server: `--destination`, `--username`, `--password`. A
+subscription can carry a username or password with spaces or `--flags`, and `Arguments.Format` used to join the tokens
+with a single space, so such a value became extra tokens.
+
+Measured, with the clap 2.34 parser in `crate/src/main.rs`:
+
+- A repeated `--destination` is an error in clap ("provided more than once"), so an injected destination cannot
+  override the real one; the helper exits with a usage error and Share mode does not start.
+- A value containing a space split into two tokens, so `--password "a b"` reached the helper as `--password a b`:
+  another usage error, i.e. **a legitimate password with a space broke Share mode**.
+
+`Arguments.Format` now quotes values with the `CommandLineToArgvW` rules (`Netrix/Models/Arguments.cs`), so a value
+stays one token. The failure mode before the fix was "Share mode refuses to start", not "traffic redirected" — the
+severity was lowered from Medium accordingly. Flag *keys* (the preset argument) are still passed unquoted on purpose.
