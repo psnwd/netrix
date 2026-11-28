@@ -4,6 +4,8 @@ All notable changes to Netrix. The format follows [Keep a Changelog](https://kee
 
 ## [Unreleased]
 
+## [2.1.2] - 2026-11-29
+
 ### Fixed
 - The "update available" prompt put the whole release section into a message box, so the window grew as tall as the changelog and overflowed the screen. The notes now open in a resizable, word-wrapped, scrollable dialog sized from the working area, with the markers stripped and headings emphasised.
 
@@ -118,3 +120,4 @@ Netrix is a fork of [Netch](https://github.com/NetchX/Netch) 1.9.7 by AmazingDM 
 [2.0.0]: https://github.com/psnwd/netrix/releases/tag/2.0.0
 [2.1.0]: https://github.com/psnwd/netrix/releases/tag/v2.1.0
 [2.1.1]: https://github.com/psnwd/netrix/releases/tag/v2.1.1
+[2.1.2]: https://github.com/psnwd/netrix/releases/tag/v2.1.2
