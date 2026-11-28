@@ -246,8 +246,8 @@ public static class GamingService
 
     private static void StopWatchdog()
     {
+        // cancel only: the loop may still be inside its delay, and disposing the source under it would throw
         _watchdog?.Cancel();
-        _watchdog?.Dispose();
         _watchdog = null;
         _watchdogFailures = 0;
     }
@@ -317,8 +317,8 @@ public static class GamingService
 
     private static void StopAutoProfile()
     {
+        // same as the watchdog: cancel, do not dispose, the loop may still be running
         _autoProfile?.Cancel();
-        _autoProfile?.Dispose();
         _autoProfile = null;
         _autoStartedProfile = null;
     }
