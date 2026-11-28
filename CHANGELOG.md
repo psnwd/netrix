@@ -4,6 +4,9 @@ All notable changes to Netrix. The format follows [Keep a Changelog](https://kee
 
 ## [Unreleased]
 
+### Fixed
+- The "update available" prompt put the whole release section into a message box, so the window grew as tall as the changelog and overflowed the screen. The notes now open in a resizable, word-wrapped, scrollable dialog sized from the working area, with the markers stripped and headings emphasised.
+
 ## [2.1.1] - 2026-11-29
 
 ### Added

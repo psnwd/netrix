@@ -541,9 +541,12 @@ public partial class MainForm : Form
             return;
         }
 
-        if (MessageBoxX.Show(i18N.Translate($"Download and install now?\n\n{UpdateChecker.GetLatestReleaseContent()}"), confirm: true) !=
-            DialogResult.OK)
-            return;
+        using (var details = new UpdateForm(UpdateChecker.Version, UpdateChecker.LatestRelease.tag_name,
+                   UpdateChecker.GetLatestReleaseContent()))
+        {
+            if (details.ShowDialog(this) != DialogResult.OK)
+                return;
+        }
 
         NotifyTip(i18N.Translate("Start downloading new version"));
         NewVersionLabel.Enabled = false;
