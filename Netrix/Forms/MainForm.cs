@@ -58,6 +58,7 @@ public partial class MainForm : Form
 
         AddAddServerToolStripMenuItems();
         AddAdBlockerToolStripMenuItem();
+        AddDiagnosticsToolStripMenuItem();
 
         #region i18N Translations
 
@@ -111,6 +112,40 @@ public partial class MainForm : Form
         new AdBlockForm().ShowDialog();
         Show();
         AdBlockService.Reschedule();
+    }
+
+    private void AddDiagnosticsToolStripMenuItem()
+    {
+        var control = new ToolStripMenuItem
+        {
+            Name = "DiagnosticsToolStripMenuItem",
+            Size = new Size(243, 22),
+            Text = "Diagnostics..."
+        };
+
+        _mainFormText.Add(control.Name, new[] { "Diagnostics..." });
+        control.Click += DiagnosticsToolStripMenuItem_Click;
+        OptionsToolStripMenuItem.DropDownItems.Insert(1, control);
+    }
+
+    private async void DiagnosticsToolStripMenuItem_Click(object? sender, EventArgs e)
+    {
+        try
+        {
+            UseWaitCursor = true;
+            var results = await Netrix.Services.Diagnostics.RunAsync();
+            UseWaitCursor = false;
+
+            var failed = results.Count(r => !r.Ok);
+            MessageBoxX.Show(Netrix.Services.Diagnostics.Format(results),
+                failed == 0 ? LogLevel.INFO : LogLevel.WARNING,
+                failed == 0 ? "Diagnostics: everything answered" : "Diagnostics: some checks failed");
+        }
+        catch (Exception ex)
+        {
+            UseWaitCursor = false;
+            MessageBoxX.Show(ex.Message, LogLevel.ERROR);
+        }
     }
 
     private void MainForm_Load(object sender, EventArgs e)
