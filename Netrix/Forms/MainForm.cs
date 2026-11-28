@@ -116,6 +116,17 @@ public partial class MainForm : Form
 
     private void AddDiagnosticsToolStripMenuItem()
     {
+        var gaming = new ToolStripMenuItem
+        {
+            Name = "GamingToolStripMenuItem",
+            Size = new Size(243, 22),
+            Text = "Gaming..."
+        };
+
+        _mainFormText.Add(gaming.Name, new[] { "Gaming..." });
+        gaming.Click += GamingToolStripMenuItem_Click;
+        OptionsToolStripMenuItem.DropDownItems.Insert(1, gaming);
+
         var control = new ToolStripMenuItem
         {
             Name = "DiagnosticsToolStripMenuItem",
@@ -125,7 +136,14 @@ public partial class MainForm : Form
 
         _mainFormText.Add(control.Name, new[] { "Diagnostics..." });
         control.Click += DiagnosticsToolStripMenuItem_Click;
-        OptionsToolStripMenuItem.DropDownItems.Insert(1, control);
+        OptionsToolStripMenuItem.DropDownItems.Insert(2, control);
+    }
+
+    private void GamingToolStripMenuItem_Click(object? sender, EventArgs e)
+    {
+        using var form = new GamingForm();
+        form.ShowDialog(this);
+        GamingService.Apply();
     }
 
     private async void DiagnosticsToolStripMenuItem_Click(object? sender, EventArgs e)
@@ -192,6 +210,9 @@ public partial class MainForm : Form
 
         // Refresh the block list when it is missing or outdated, then schedule the next refresh
         AdBlockService.Start();
+
+        // start the auto profile watcher if it is enabled
+        GamingService.Apply();
 
         Program.SingleInstance.StartListening(Program.SingleInstance_MessageReceived);
     }
@@ -631,6 +652,117 @@ public partial class MainForm : Form
     #endregion
 
     #region ControlButton
+
+    /// <summary>
+    ///     Select a server in the main window, used by the gaming window's "use best"
+    /// </summary>
+    public void SelectServerFromGaming(Server server)
+    {
+        if (InvokeRequired)
+        {
+            BeginInvoke(new Action(() => SelectServerFromGaming(server)));
+            return;
+        }
+
+        ServerComboBox.SelectedItem = server;
+    }
+
+    /// <summary>
+    ///     Stop and start the tunnel again with the current selection. The gaming watchdog calls this, so the
+    ///     window state stays consistent with what the tunnel is doing.
+    /// </summary>
+    public void RestartTunnelFromWatchdog()
+    {
+        if (InvokeRequired)
+        {
+            BeginInvoke(new Action(RestartTunnelFromWatchdog));
+            return;
+        }
+
+        if (ServerComboBox.SelectedItem is not Server server || ModeComboBox.SelectedItem is not Mode mode)
+            return;
+
+        if (State is State.Starting or State.Stopping)
+            return;
+
+        _ = RestartAsync();
+
+        async Task RestartAsync()
+        {
+            Log.Warning("Watchdog: restarting the tunnel");
+            await StopCoreAsync();
+
+            State = State.Starting;
+            try
+            {
+                await MainController.StartAsync(server, mode);
+                State = State.Started;
+                StatusText(i18N.Translate("Restarted by the watchdog"));
+            }
+            catch (Exception exception)
+            {
+                State = State.Stopped;
+                Log.Error(exception, "Watchdog restart failed");
+                StatusText(i18N.Translate("Start failed"));
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Start the profile the auto profile watcher matched
+    /// </summary>
+    public void StartProfileFromAutoProfile(Profile profile)
+    {
+        if (InvokeRequired)
+        {
+            BeginInvoke(new Action(() => StartProfileFromAutoProfile(profile)));
+            return;
+        }
+
+        var server = Global.Settings.Server.FirstOrDefault(s => s.Remark == profile.ServerRemark);
+        var mode = Global.Modes.FirstOrDefault(m => m.i18NRemark == profile.ModeRemark);
+        if (server == null || mode == null)
+        {
+            Log.Warning("Auto profile: {Profile} points at a server or mode that no longer exists", profile.ProfileName);
+            return;
+        }
+
+        if (State is State.Starting or State.Started or State.Stopping)
+            return;
+
+        _ = StartAsync();
+
+        async Task StartAsync()
+        {
+            State = State.Starting;
+            try
+            {
+                await MainController.StartAsync(server, mode);
+                State = State.Started;
+                StatusText(i18N.TranslateFormat("Started by {0}", profile.ProfileName));
+            }
+            catch (Exception exception)
+            {
+                State = State.Stopped;
+                Log.Error(exception, "Auto profile start failed");
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Stop the tunnel the auto profile watcher started, because its game exited
+    /// </summary>
+    public void StopTunnelFromAutoProfile()
+    {
+        if (InvokeRequired)
+        {
+            BeginInvoke(new Action(StopTunnelFromAutoProfile));
+            return;
+        }
+
+        if (State == State.Started)
+            _ = StopCoreAsync();
+    }
 
     private async void ControlButton_Click(object? sender, EventArgs? e)
     {

@@ -84,6 +84,9 @@ public static class MainController
 
             await ModeController.StartAsync(Socks5Server, mode);
             Lap("mode controller started");
+
+            // the tunnel is up: the gaming helpers that only make sense while it runs start now
+            GamingService.OnTunnelStarted();
         }
         catch (Exception e)
         {
@@ -179,6 +182,8 @@ public static class MainController
 
         ServerController = null;
         ModeController = null;
+
+        GamingService.OnTunnelStopped();
     }
 
     private static readonly TimeSpan StopTimeout = TimeSpan.FromSeconds(15);
