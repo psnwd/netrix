@@ -18,6 +18,7 @@ All notable changes to Netrix. The format follows [Keep a Changelog](https://kee
 - DNS: **Strict** option on the AioDNS tab, which answers SERVFAIL instead of falling back to the ISP's resolver.
 
 ### Changed
+- CI: CodeQL analyses the app on push, pull request and weekly; dependency review fails a PR that adds a package of moderate or worse severity; the release job verifies its own signature with the public key compiled into the app. Locked restore was dropped again: a single-file publish makes the SDK inject `Microsoft.NET.ILLink.Tasks`, which the lock file cannot know, so it only ever failed the release build.
 - Ad blocker: sources are fetched with `If-None-Match`/`If-Modified-Since`. An unchanged list answers 304, comes from `data\adblock\cache` and costs no bandwidth, and a failed download falls back to that cached copy instead of silently shrinking the list.
 - Ad blocker: *Update list now* and the automatic refresh reload the running DNS service, so a new list no longer needs a tunnel restart.
 - Ad blocker: above 25 000 domains the v2ray routing rule is skipped when DNS blocking is on, because every entry is written into the proxy config and matched at start; the DNS block covers the same names.
