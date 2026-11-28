@@ -22,6 +22,11 @@ public class Setting
     public AdBlockConfig AdBlock { get; set; } = new();
 
     /// <summary>
+    ///     Gaming options: path quality, watchdog, kill switch, auto profile
+    /// </summary>
+    public GamingConfig Gaming { get; set; } = new();
+
+    /// <summary>
     ///     Whether to check for beta updates
     /// </summary>
     public bool CheckBetaUpdate { get; set; } = false;

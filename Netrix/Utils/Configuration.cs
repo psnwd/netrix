@@ -111,6 +111,18 @@ public static class Configuration
                 allow.Add(normalized);
 
         settings.AdBlock.Allow = allow;
+
+        settings.Gaming ??= new GamingConfig();
+        settings.Gaming.TunMtu = Math.Clamp(settings.Gaming.TunMtu, 1280, 1500);
+        settings.Gaming.WatchdogIntervalSeconds = Math.Clamp(settings.Gaming.WatchdogIntervalSeconds, 10, 600);
+
+        settings.Gaming.AutoProfileRules ??= new List<GamingRule>();
+        settings.Gaming.AutoProfileRules.RemoveAll(r => string.IsNullOrWhiteSpace(r.Process));
+        foreach (var rule in settings.Gaming.AutoProfileRules)
+        {
+            rule.Process = rule.Process.Trim();
+            rule.Profile = rule.Profile.Trim();
+        }
     }
 
     /// <summary>

@@ -87,7 +87,7 @@ namespace Netrix.Controllers
             _outbound = NetRoute.GetBestRouteTemplate();
             CheckDriver();
 
-            Dial(NameList.TYPE_ADAPMTU, "1500");
+            Dial(NameList.TYPE_ADAPMTU, Math.Clamp(Global.Settings.Gaming.TunMtu, 1280, 1500).ToString());
             Dial(NameList.TYPE_BYPBIND, _outbound.Gateway);
             Dial(NameList.TYPE_BYPLIST, "disabled");
 
