@@ -201,3 +201,40 @@ func TestFallbackNeverLoopsBackIntoThisProcess(t *testing.T) {
 		}
 	}
 }
+
+func TestReloadPicksUpANewList(t *testing.T) {
+	resetBlockList(t)
+
+	path := filepath.Join(t.TempDir(), "domains.txt")
+	if err := os.WriteFile(path, []byte("first.example.com\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	loadBlockList(path)
+	if !isBlocked("first.example.com.") {
+		t.Fatal("the first list was not loaded")
+	}
+
+	if err := os.WriteFile(path, []byte("second.example.com\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	loadBlockList(path)
+	if isBlocked("first.example.com.") {
+		t.Fatal("an entry of the replaced list is still blocked")
+	}
+	if !isBlocked("second.example.com.") {
+		t.Fatal("the reloaded list was not applied")
+	}
+}
+
+func TestReloadWithoutPathClearsTheList(t *testing.T) {
+	resetBlockList(t)
+	Block = map[string]struct{}{"ads.example.com.": {}}
+
+	loadBlockList("")
+
+	if isBlocked("ads.example.com.") {
+		t.Fatal("nothing may be blocked once the list is gone")
+	}
+}

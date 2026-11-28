@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Microsoft.VisualStudio.Threading;
+using Netrix.Interops;
 using Netrix.Models;
 using Netrix.Utils;
 
@@ -323,6 +324,9 @@ public static class AdBlockService
         WriteDomains(domains);
         InvalidateDomains();
 
+        // the running DNS service holds the list in memory; hand it the new one instead of waiting for a restart
+        ReloadDnsBlockList();
+
         // writing the hosts file is disk bound and can take a moment with large lists; it also fills
         // LastNotice, which has to be saved together with the counts below
         await Task.Run(ApplyHostsFile);
@@ -483,6 +487,23 @@ public static class AdBlockService
     }
 
     #endregion
+
+    /// <summary>
+    ///     Hand the freshly written list to the DNS service when it is running, so an update does not need a
+    ///     stop/start of the tunnel to take effect.
+    /// </summary>
+    private static void ReloadDnsBlockList()
+    {
+        try
+        {
+            AioDNS.Dial(AioDNS.NameList.TYPE_RELOAD, string.Empty);
+        }
+        catch (Exception e)
+        {
+            // the service may not have been started in this process; the next Start picks the list up
+            Log.Debug(e, "Reload the DNS block list failed");
+        }
+    }
 
     /// <summary>
     ///     Replace the Netrix block in the Windows hosts file, or remove it when PC blocking is off

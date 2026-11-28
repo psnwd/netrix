@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"os"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -23,6 +24,7 @@ const (
 	TYPE_ODNS
 	TYPE_BLKC
 	TYPE_FDNS
+	TYPE_RELOAD
 )
 
 var (
@@ -37,8 +39,11 @@ var (
 	BlockPath string
 
 	// Block is keyed by FQDN, so a lookup walks the labels of the name and stops at the first hit:
-	// the cost does not grow with the size of the list.
+	// the cost does not grow with the size of the list. Replaced wholesale by a reload, see blockMu.
 	Block = map[string]struct{}{}
+
+	// blockMu guards Block: a reload swaps the whole map while queries are being served
+	blockMu sync.RWMutex
 
 	// FallbackDNS answers when the configured upstreams fail, which happens as soon as the tunnel
 	// cannot carry traffic. Without it the whole machine loses DNS, because every lookup comes here.
@@ -67,12 +72,15 @@ func aiodns_dial(name int, value *C.char) bool {
 		ChinaDNS = ""
 		OtherDNS = ""
 		BlockPath = ""
-		Block = map[string]struct{}{}
 		FallbackDNS = nil
+		setBlockList(map[string]struct{}{})
 	case TYPE_LIST:
 		Path = C.GoString(value)
 	case TYPE_BLKC:
 		BlockPath = C.GoString(value)
+	case TYPE_RELOAD:
+		// the list changed on disk after a refresh; re-read it without stopping the tunnel
+		loadBlockList(BlockPath)
 	case TYPE_FDNS:
 		FallbackDNS = nil
 		for _, s := range strings.Split(C.GoString(value), ",") {
@@ -184,14 +192,16 @@ func aiodns_free() {
 // loadBlockList fills Block from a hosts / plain domain list. An unreadable or empty list is only
 // logged: blocking is a bonus and must never cost the machine its name resolution.
 func loadBlockList(path string) {
-	Block = map[string]struct{}{}
+	next := map[string]struct{}{}
 	if path == "" {
+		setBlockList(next)
 		return
 	}
 
 	file, err := os.Open(path)
 	if err != nil {
 		fmt.Printf("[aiodns][block] os.Open: %v\n", err)
+		setBlockList(next)
 		return
 	}
 	defer file.Close()
@@ -212,19 +222,30 @@ func loadBlockList(path string) {
 			line = fields[1]
 		}
 
-		Block[dns.Fqdn(line)] = struct{}{}
+		next[dns.Fqdn(line)] = struct{}{}
 	}
 
 	if err := scan.Err(); err != nil {
 		fmt.Printf("[aiodns][block] scan: %v\n", err)
 	}
 
-	fmt.Printf("[aiodns] Block list: %d domains\n", len(Block))
+	setBlockList(next)
+	fmt.Printf("[aiodns] Block list: %d domains\n", len(next))
+}
+
+// setBlockList swaps the whole map: readers hold a read lock, so a reload never shows a half filled list.
+func setBlockList(next map[string]struct{}) {
+	blockMu.Lock()
+	Block = next
+	blockMu.Unlock()
 }
 
 // isBlocked walks the labels: ads.example.com checks ads.example.com, example.com, com. The map is
 // keyed by name, so the cost per lookup stays the same however long the list is.
 func isBlocked(name string) bool {
+	blockMu.RLock()
+	defer blockMu.RUnlock()
+
 	if len(Block) == 0 {
 		return false
 	}

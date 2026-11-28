@@ -40,6 +40,7 @@ public static class AioDNS
         TYPE_CDNS,
         TYPE_ODNS,
         TYPE_BLKC,
-        TYPE_FDNS
+        TYPE_FDNS,
+        TYPE_RELOAD
     }
 }
