@@ -195,7 +195,10 @@ public static class Program
 #endif
             .WriteTo.Async(c => c.File(Path.Combine(Global.NetrixDir, Constants.LogFile),
                 outputTemplate: Constants.OutputTemplate,
-                rollOnFileSizeLimit: false))
+                // a long-lived install otherwise grows one unbounded file; keep a few 10 MB parts
+                fileSizeLimitBytes: 10 * 1024 * 1024,
+                rollOnFileSizeLimit: true,
+                retainedFileCountLimit: 3))
             .WriteTo.Console(outputTemplate: Constants.OutputTemplate)
             .MinimumLevel.Override(@"Microsoft", LogEventLevel.Information)
             .Enrich.FromLogContext()
