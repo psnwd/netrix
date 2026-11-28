@@ -18,7 +18,7 @@ Netrix 2.0: Windows proxy client (WinForms, .NET 10, x64 only). Needs admin at r
 
 ## Build
 
-Windows only. Needs .NET 10 SDK, MSBuild + C++ toolchain (for Redirector/RouteHelper), Go etc. for `Other/`.
+Windows only. Needs .NET 10 SDK, MSBuild + C++ toolchain (for Redirector/RouteHelper), Go etc. for `Other/`. `aiodns` is a cgo shared library, so its build and tests also need a MinGW `gcc` (WinLibs or MSYS2) on `PATH`.
 
 ```powershell
 .\build.ps1                          # dev build into .\.build\dev (builds Other, Netrix, Redirector, RouteHelper); keeps .build\dev\data
