@@ -39,6 +39,42 @@ jobs:
       - name: Test
         run: dotnet test .\Tests\Tests.csproj -p:Platform=x64
 
+  # the DNS service is a cgo shared library that can take DNS down, so it gets its own tests
+  aiodns:
+    name: aiodns
+    runs-on: windows-2022
+    defaults:
+      run:
+        working-directory: Other\aiodns
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: stable
+          cache-dependency-path: Other\aiodns\go.sum
+
+      # import "C" needs a C compiler, same toolchain the release build uses
+      - name: Setup C compiler
+        uses: msys2/setup-msys2@v2
+        with:
+          update: false
+          install: mingw-w64-x86_64-gcc
+
+      - name: Use MinGW gcc
+        shell: pwsh
+        run: echo "C:\msys64\mingw64\bin" | Out-File -Append -Encoding UTF8 -FilePath $Env:GITHUB_PATH
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Test
+        env:
+          CGO_ENABLED: '1'
+        run: go test ./...
+
   build:
     name: Build
     runs-on: windows-2022
