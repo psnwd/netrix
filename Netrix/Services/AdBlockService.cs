@@ -319,7 +319,7 @@ public static class AdBlockService
 
         SaveCache(cache);
 
-        domains.ExceptWith(allowed);
+        RemoveAllowed(domains, allowed);
 
         if (domains.Count == 0)
             throw new MessageException(errors.Count > 0
@@ -571,6 +571,40 @@ public static class AdBlockService
                 Config.LastError = e.Message;
                 Log.Error(e, "Writing the hosts file for the ad blocker failed");
             }
+        }
+    }
+
+    /// <summary>
+    ///     Drop every entry an exception covers. Blocking matches suffixes (aiodns walks the labels of a
+    ///     query, the proxy rule uses <c>domain:</c>), so an allowed parent has to take its descendants with
+    ///     it: removing only the exact name left <c>pagead2.example.com</c> blocked after allowing
+    ///     <c>example.com</c>.
+    /// </summary>
+    internal static void RemoveAllowed(HashSet<string> domains, IReadOnlySet<string> allowed)
+    {
+        if (allowed.Count > 0)
+            domains.RemoveWhere(domain => IsAllowed(domain, allowed));
+    }
+
+    /// <summary>
+    ///     True when the domain, or any name it is under, is in the exception list
+    /// </summary>
+    internal static bool IsAllowed(string domain, IReadOnlySet<string> allowed)
+    {
+        if (allowed.Count == 0)
+            return false;
+
+        var current = domain;
+        while (true)
+        {
+            if (allowed.Contains(current))
+                return true;
+
+            var dot = current.IndexOf('.');
+            if (dot < 0)
+                return false;
+
+            current = current[(dot + 1)..];
         }
     }
 

@@ -131,6 +131,37 @@ namespace Tests
         }
 
         [TestMethod]
+        public void RemoveAllowed_TakesDescendantsButKeepsTheParent()
+        {
+            var domains = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            {
+                "example.com", "ads.example.com", "deep.ads.example.com", "other.com", "notexample.com"
+            };
+            var allowed = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "ads.example.com" };
+
+            AdBlockService.RemoveAllowed(domains, allowed);
+
+            Assert.IsFalse(domains.Contains("ads.example.com"));
+            Assert.IsFalse(domains.Contains("deep.ads.example.com"));
+
+            // an exception for a subdomain must not unblock the whole site
+            Assert.IsTrue(domains.Contains("example.com"));
+            Assert.IsTrue(domains.Contains("other.com"));
+            Assert.IsTrue(domains.Contains("notexample.com"));
+        }
+
+        [TestMethod]
+        public void IsAllowed_MatchesOnlyOnLabelBoundaries()
+        {
+            var allowed = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "example.com" };
+
+            Assert.IsTrue(AdBlockService.IsAllowed("example.com", allowed));
+            Assert.IsTrue(AdBlockService.IsAllowed("pagead2.example.com", allowed));
+            Assert.IsFalse(AdBlockService.IsAllowed("notexample.com", allowed));
+            Assert.IsFalse(AdBlockService.IsAllowed("example.com.evil.net", allowed));
+        }
+
+        [TestMethod]
         public void MigrateHageziUrl_PointsOldPathsAtThePlainWildcardList()
         {
             Assert.AreEqual(
