@@ -4,6 +4,8 @@ All notable changes to Netrix. The format follows [Keep a Changelog](https://kee
 
 ## [Unreleased]
 
+## [2.1.1] - 2026-11-29
+
 ### Added
 - **Gaming window** (Options > Gaming...): every server with its country (bundled GeoLite2), delay and a sparkline of the last measurements, plus a path test that reports average round trip, **jitter** and **packet loss**. *Use best* selects the fastest server in the main window.
 - **TUN MTU setting** (1280–1500, default 1500) and a gaming preset of 1400, for links where game UDP fragments.
@@ -111,3 +113,4 @@ Netrix is a fork of [Netch](https://github.com/NetchX/Netch) 1.9.7 by AmazingDM 
 
 [2.0.0]: https://github.com/psnwd/netrix/releases/tag/2.0.0
 [2.1.0]: https://github.com/psnwd/netrix/releases/tag/v2.1.0
+[2.1.1]: https://github.com/psnwd/netrix/releases/tag/v2.1.1
