@@ -34,13 +34,20 @@ public static class Firewall
 
             if (rule != null)
             {
-                if (rule.ApplicationName.StartsWith(Global.NetrixDir))
+                if (IsOwnedByThisInstall(rule.ApplicationName))
                     return;
 
                 RemoveNetrixFwRules();
             }
 
-            var paths = Directory.GetFiles(Global.NetrixDir, "*.exe", SearchOption.AllDirectories);
+            // only the program itself and the bundled helpers: data\, logging\ and mode\ are the folders a
+            // user writes to, and every exe dropped there used to get an inbound allow rule
+            var paths = Directory.GetFiles(Global.NetrixDir, "*.exe", SearchOption.AllDirectories)
+                .Where(path => !IsUnder(path, Path.Combine(Global.NetrixDir, "data")) &&
+                               !IsUnder(path, Path.Combine(Global.NetrixDir, "logging")) &&
+                               !IsUnder(path, Path.Combine(Global.NetrixDir, "mode")))
+                .ToArray();
+
             Log.Debug("Adding {Count} firewall rules", paths.Length);
             foreach (var path in paths)
                 AddFwRule(Netrix, path);
@@ -62,7 +69,7 @@ public static class Firewall
         try
         {
             foreach (var rule in FirewallManager.Instance.Rules.Where(r
-                         => r.ApplicationName?.StartsWith(Global.NetrixDir, StringComparison.OrdinalIgnoreCase) ?? r.Name == Netrix))
+                         => IsOwnedByThisInstall(r.ApplicationName) || r.Name == Netrix))
                 FirewallManager.Instance.Rules.Remove(rule);
         }
         catch (Exception e)
@@ -72,6 +79,39 @@ public static class Firewall
     }
 
     #region Wrappers
+
+    /// <summary>
+    ///     A rule belongs to this install only when its file is inside the install directory: a plain
+    ///     <c>StartsWith</c> also matched a sibling such as <c>Netrix-old</c>, so one build removed the rules
+    ///     of another.
+    /// </summary>
+    private static bool IsOwnedByThisInstall(string? applicationName)
+    {
+        return IsUnder(applicationName, Global.NetrixDir);
+    }
+
+    /// <summary>
+    ///     Path comparison on a directory boundary, case insensitive like Windows itself
+    /// </summary>
+    internal static bool IsUnder(string? path, string directory)
+    {
+        if (string.IsNullOrEmpty(path) || string.IsNullOrEmpty(directory))
+            return false;
+
+        try
+        {
+            var root = Path.GetFullPath(directory);
+            if (!root.EndsWith(Path.DirectorySeparatorChar))
+                root += Path.DirectorySeparatorChar;
+
+            return path.StartsWith(root, StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception)
+        {
+            // an unparsable path is not ours
+            return false;
+        }
+    }
 
     private static void AddFwRule(string ruleName, string exeFullPath)
     {

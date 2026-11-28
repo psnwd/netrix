@@ -131,6 +131,18 @@ namespace Tests
         }
 
         [TestMethod]
+        public void IsUnder_MatchesOnlyOnADirectoryBoundary()
+        {
+            const string root = @"C:\Apps\Netrix";
+
+            Assert.IsTrue(Firewall.IsUnder(@"C:\Apps\Netrix\Netrix.exe", root));
+            Assert.IsTrue(Firewall.IsUnder(@"C:\Apps\Netrix\bin\tun2socks.bin", root));
+
+            Assert.IsFalse(Firewall.IsUnder(@"C:\Apps\Netrix-old\Netrix.exe", root));
+            Assert.IsFalse(Firewall.IsUnder(@"C:\Apps\Netrix2\Netrix.exe", root));
+            Assert.IsFalse(Firewall.IsUnder(null, root));
+        }
+        [TestMethod]
         public void RemoveAllowed_TakesDescendantsButKeepsTheParent()
         {
             var domains = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
