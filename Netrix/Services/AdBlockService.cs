@@ -780,21 +780,30 @@ public static class AdBlockService
             return;
 
         var domains = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var dropped = 0;
         try
         {
             foreach (var line in File.ReadLines(DomainsFile))
             {
-                var domain = line.Trim();
-                if (domain.Length == 0 || domain[0] == '#')
+                var value = line.Trim();
+                if (value.Length == 0 || value[0] == '#')
                     continue;
 
-                domains.Add(domain);
+                // the file is documented as editable and these lines end up in the hosts file as
+                // administrator, so never copy a line that is not a bare domain
+                if (NormalizeDomain(value) is { } domain)
+                    domains.Add(domain);
+                else
+                    dropped++;
             }
         }
         catch (Exception e)
         {
             Log.Warning(e, "Read the ad blocker list failed");
         }
+
+        if (dropped > 0)
+            Log.Warning("Ad blocker list: {Count} invalid line(s) ignored", dropped);
 
         _domains = domains;
         _domainsWriteTime = writeTime;
