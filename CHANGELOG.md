@@ -5,6 +5,11 @@ All notable changes to Netrix. The format follows [Keep a Changelog](https://kee
 ## [Unreleased]
 
 ### Added
+- **Gaming window** (Options > Gaming...): every server with its country (bundled GeoLite2), delay and a sparkline of the last measurements, plus a path test that reports average round trip, **jitter** and **packet loss**. *Use best* selects the fastest server in the main window.
+- **TUN MTU setting** (1280–1500, default 1500) and a gaming preset of 1400, for links where game UDP fragments.
+- **Watchdog**: while the tunnel runs, checks that the server still resolves and accepts a connection every N seconds; after two failures the tunnel is restarted and the window follows.
+- **Kill switch** (off by default): while started, the default outbound firewall action becomes Block and only Netrix's own programs are allowed, so traffic that would bypass a dead tunnel is dropped instead of leaking the real address. State is restored on stop, on exit and at the next start.
+- **Auto profile** (off by default): `game.exe=Profile` rules start a quick-start profile when the game runs and stop it when the game exits.
 - **Options > Diagnostics...**: four checks — DNS lookup, ad blocker in DNS, server TCP connection, and a real HTTPS round trip — each with its own duration, so "the tunnel is up but nothing loads" can be located instead of guessed from the log.
 - Ad blocker: **Never block** list; exceptions win over every source and are applied on Save.
 - Ad blocker: each source in the list shows its rule count, last success and last error.

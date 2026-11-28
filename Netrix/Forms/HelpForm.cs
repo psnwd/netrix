@@ -79,6 +79,20 @@ public class HelpForm : Form
             "- Auto update|refreshes every N hours, or daily at a time you choose.",
             "- YouTube|in-stream ads come from the same hosts as the video, so no DNS or hosts blocker removes them. Use Brave Shields or uBlock Origin for that."
         }),
+        ("Gaming", new[]
+        {
+            "Options > Gaming... measures the path and switches the helpers on and off.",
+            "# Path quality",
+            "- Round trip, jitter and loss|ten to twelve probes on the route in use. Jitter is the mean difference between consecutive samples; loss is the share of probes that never answered.",
+            "- History|a sparkline of the last twenty measurements. A flat high line is a busy route, a spiky line is an unstable one.",
+            "- Country|looked up in the bundled GeoLite2 database, so the remark does not have to encode the region.",
+            "- Use best|selects the server with the lowest known delay in the main window.",
+            "# Switches",
+            "- TUN MTU|1500 by default. 1400 keeps game UDP from fragmenting on mobile and CGNAT links; the gaming preset sets it.",
+            "- Watchdog|every N seconds Netrix checks that the server still resolves and accepts a connection. After two failures the tunnel is stopped and started again, and the window state follows.",
+            "- Kill switch|while started, the firewall blocks outbound traffic from every program except Netrix, so traffic that would leave around a dead tunnel is dropped instead of leaking the real address. It also blocks apps a mode deliberately lets bypass the tunnel. The previous firewall state is restored on Stop and at the next start.",
+            "- Auto profile|one rule per line, game.exe=Profile, using the quick-start profiles from the main window. When the game appears the profile starts; when it exits the profile stops."
+        }),
         ("Nothing loads", new[]
         {
             "Options > Diagnostics... runs four checks and prints each one with its duration, which is faster than reading logging\\application.log.",

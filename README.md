@@ -21,6 +21,7 @@
   <a href="#modes">Modes</a> ·
   <a href="#features">Features</a> ·
   <a href="#ad-blocking">Ad blocking</a> ·
+  <a href="#gaming">Gaming</a> ·
   <a href="#skip-an-app-or-an-ip">Skip an app or IP</a> ·
   <a href="#troubleshooting">Troubleshooting</a> ·
   <a href="#build">Build</a>
@@ -89,6 +90,17 @@
 - **YouTube is out of reach**: in-stream ads are served from the same hosts as the video (`googlevideo.com`), so no DNS or hosts blocker can remove them. Use Brave Shields (Aggressive) or uBlock Origin on Firefox for that; this blocker covers everything else.
 
 If a list cannot be applied, the dialog's status line says why.
+
+## Gaming
+
+*Options > Gaming...* is the window for playing through the tunnel.
+
+- **Path quality**: a test connects a few times through the route in use and reports average round trip, **jitter** (mean difference between samples) and **loss** (probes that never answered). Games feel jitter and loss before they feel the average.
+- **Servers**: country from the bundled GeoLite2 database, the delay test's number and a sparkline of recent measurements. *Use best* selects the fastest one in the main window.
+- **TUN MTU**: 1500 by default; the gaming preset sets 1400, which keeps game UDP from fragmenting on mobile and CGNAT links. Applies on the next Start.
+- **Watchdog** (off by default): checks every N seconds that the server still resolves and accepts a connection; after two failures it restarts the tunnel.
+- **Kill switch** (off by default): while started, the firewall's outbound default becomes Block and only Netrix is allowed, so traffic that would leave around a dead tunnel is dropped instead of leaking the real address. It also blocks apps a mode deliberately lets bypass the tunnel. Restored on Stop and at the next start.
+- **Auto profile** (off by default): `game.exe=Profile` rules start a quick-start profile when the game runs and stop it when the game exits.
 
 ## Skip an app or an IP
 
