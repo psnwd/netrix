@@ -1,5 +1,7 @@
 using System.Diagnostics;
 using System.Net.Sockets;
+using System.Runtime.InteropServices;
+using System.Text;
 using Netrix.Controllers;
 using Netrix.Models;
 using Netrix.Utils;
@@ -72,14 +74,68 @@ public static class Diagnostics
 
         results.Add(await CheckAsync("HTTPS through Netrix", async () =>
         {
-            // no proxy argument: this rides the system route and DNS, which is what the tunnel should carry
-            var (status, _) = await WebUtil.DownloadStringAsync(WebUtil.CreateRequest(ProbeUrl, 15000));
+            // no proxy argument and the system proxy bypassed: this rides the route and DNS of the tunnel,
+            // which is what the apps should get, not whatever the WinINET proxy happens to be
+            var (status, _) = await WebUtil.DownloadStringDirectAsync(WebUtil.CreateRequest(ProbeUrl, 15000));
             return status == System.Net.HttpStatusCode.OK
                 ? (true, $"{ProbeUrl} answered {(int)status}")
                 : (false, $"{ProbeUrl} answered {(int)status}");
         }));
 
         return results;
+    }
+
+    /// <summary>
+    ///     Console entry point for <c>Netrix.exe --diagnostics</c>: prints the same four checks into the
+    ///     caller's console and into <c>logging\diagnostics.txt</c>. Returns the process exit code.
+    /// </summary>
+    public static async Task<int> RunCliAsync(string logDirectory)
+    {
+        AttachToParentConsole();
+
+        var results = await RunAsync();
+        var text = Format(results);
+
+        Console.WriteLine($"Netrix {UpdateChecker.Version} diagnostics, {DateTime.Now:g}");
+        Console.WriteLine(text);
+
+        var file = Path.Combine(logDirectory, "diagnostics.txt");
+        try
+        {
+            Directory.CreateDirectory(logDirectory);
+            File.WriteAllText(file, text, new UTF8Encoding(false));
+            Console.WriteLine($"Saved to {file}");
+        }
+        catch (Exception e)
+        {
+            Console.WriteLine($"Could not write {file}: {e.Message}");
+        }
+
+        return results.All(result => result.Ok) ? 0 : 1;
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool AttachConsole(int processId);
+
+    /// <summary>
+    ///     A WinExe has no console of its own; attach to the shell that started it so the text is visible.
+    ///     When there is none (started from Explorer) the file is the only output.
+    /// </summary>
+    private static void AttachToParentConsole()
+    {
+        try
+        {
+            var attachedToParent = -1;
+            if (!AttachConsole(attachedToParent))
+                return;
+
+            var stdout = Console.OpenStandardOutput();
+            Console.SetOut(new StreamWriter(stdout) { AutoFlush = true });
+        }
+        catch (Exception)
+        {
+            // no console: the file still gets the result
+        }
     }
 
     private static async Task<Result> CheckAsync(string name, Func<Task<(bool Ok, string Detail)>> check)

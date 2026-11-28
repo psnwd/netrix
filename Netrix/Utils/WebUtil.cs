@@ -15,8 +15,13 @@ public static class WebUtil
     private static readonly HttpClient Client = new() { Timeout = Timeout.InfiniteTimeSpan };
 
     // redirects kept visible: some checks are answered by the redirect itself
+    // redispatched with the headers visible, some checks are answered by the redirect itself
     private static readonly HttpClient RedirectClient =
         new(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = Timeout.InfiniteTimeSpan };
+
+    // bypasses the system proxy, for checks that must describe the route and not the proxy setting
+    private static readonly HttpClient DirectClient =
+        new(new HttpClientHandler { UseProxy = false }) { Timeout = Timeout.InfiniteTimeSpan };
 
     private static int DefaultGetTimeout => Global.Settings.RequestTimeout;
 
@@ -100,6 +105,22 @@ public static class WebUtil
     ///     Largest body accepted from a user supplied list URL
     /// </summary>
     public const int MaxListBytes = 64 * 1024 * 1024;
+
+    /// <summary>
+    ///     GET without the system proxy. A diagnostic has to describe the tunnel, not whatever WinINET proxy
+    ///     happens to be configured.
+    /// </summary>
+    public static async Task<(HttpStatusCode, string)> DownloadStringDirectAsync(HttpRequestMessage req,
+        Encoding? encoding = null)
+    {
+        using var cts = new CancellationTokenSource(req.Options.TryGetValue(TimeoutKey, out var ms) ? ms : DefaultGetTimeout);
+        using var response = await DirectClient.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, cts.Token);
+        response.EnsureSuccessStatusCode();
+
+        await using var input = await response.Content.ReadAsStreamAsync(cts.Token);
+        using var reader = new StreamReader(input, encoding ?? Encoding.UTF8);
+        return (response.StatusCode, await reader.ReadToEndAsync(cts.Token));
+    }
 
     private static InvalidOperationException TooLarge(long size, int maxBytes)
     {

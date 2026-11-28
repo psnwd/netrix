@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using System.Reflection;
 using System.Runtime.Versioning;
 using Windows.Win32;
@@ -64,6 +64,13 @@ public static class Program
 
         // load configuration
         Configuration.LoadAsync().Wait();
+
+        // console mode: same checks as Options > Diagnostics, no window, exit code 0 when everything answered
+        if (args.Contains(Constants.Parameter.Diagnostics))
+        {
+            Environment.ExitCode = Netrix.Services.Diagnostics.RunCliAsync("logging").GetAwaiter().GetResult();
+            return;
+        }
 
         // check if the program is already running
         if (!SingleInstance.IsFirstInstance)

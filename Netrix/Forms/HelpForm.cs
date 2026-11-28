@@ -82,6 +82,7 @@ public class HelpForm : Form
         ("Nothing loads", new[]
         {
             "Options > Diagnostics... runs four checks and prints each one with its duration, which is faster than reading logging\\application.log.",
+            "- From a shell|Netrix.exe --diagnostics runs the same checks, prints them in the console, writes logging\\diagnostics.txt and exits with 0 when everything answered.",
             "- DNS lookup|whether names resolve at all, and what the resolver of the moment answers.",
             "- Ad blocker (DNS)|whether a known ad domain still resolves, i.e. whether the block list is in effect.",
             "- Server connection|whether the server host resolves and accepts a TCP connection on its port.",

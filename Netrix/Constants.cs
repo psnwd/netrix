@@ -19,6 +19,11 @@ public static class Constants
     public static class Parameter
     {
         public const string ForceUpdate = "-forceUpdate";
+
+        /// <summary>
+        ///     Run the same checks as Options > Diagnostics, print them and exit without a window
+        /// </summary>
+        public const string Diagnostics = "--diagnostics";
     }
 
     public const string WintunDllFile = "bin\\wintun.dll";
