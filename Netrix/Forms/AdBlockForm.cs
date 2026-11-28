@@ -20,7 +20,21 @@ public partial class AdBlockForm : Form
 
         public override string ToString()
         {
-            return Source.Name;
+            var text = Source.Name;
+
+            if (Source.LastCount > 0)
+                text += $" — {Source.LastCount:N0} rules";
+
+            if (Source.LastSuccessUtc is { } success)
+                text += $", {success.ToLocalTime():g}";
+
+            if (!string.IsNullOrEmpty(Source.LastError))
+            {
+                var error = Source.LastError!.Length > 60 ? Source.LastError[..60] + "…" : Source.LastError;
+                text += $" — failed: {error}";
+            }
+
+            return text;
         }
     }
 
@@ -280,6 +294,7 @@ public partial class AdBlockForm : Form
         {
             var progress = new Progress<string>(text => StatusLabel.Text = text);
             var count = await AdBlockService.UpdateAsync(progress);
+            LoadSources();
             UpdateStatus();
             MessageBoxX.Show(i18N.TranslateFormat("Updated {0} rules", count));
         }
