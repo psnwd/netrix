@@ -46,6 +46,12 @@ jobs:
         run: |
           .\sign.ps1 -File Netrix.7z
 
+      # a wrong key or a stale public constant would ship an update every client refuses; prove it here
+      - name: Verify signature
+        shell: pwsh
+        run: |
+          .\sign.ps1 -File Netrix.7z -Verify
+
       # release notes = this version's section of CHANGELOG.md + the checksum table the in-app updater reads ("Checksums" heading, then the table)
       - name: Release notes
         shell: pwsh

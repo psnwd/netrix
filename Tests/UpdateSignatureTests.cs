@@ -59,5 +59,16 @@ namespace Tests
             Assert.IsFalse(UpdateSignature.Verify(file, "", pub));
             Assert.IsFalse(UpdateSignature.Verify(file, Convert.ToBase64String(new byte[64]), pub));
         }
+
+        [TestMethod]
+        public void Embedded_public_key_parses_as_p256()
+        {
+            // the one constant every client trusts: a typo here would make every release uninstallable
+            using var ecdsa = ECDsa.Create();
+            ecdsa.ImportSubjectPublicKeyInfo(Convert.FromBase64String(UpdateSignature.PublicKey), out var read);
+
+            Assert.IsTrue(read > 0);
+            Assert.AreEqual(256, ecdsa.KeySize);
+        }
     }
 }
