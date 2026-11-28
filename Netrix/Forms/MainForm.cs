@@ -137,6 +137,9 @@ public partial class MainForm : Form
         // internet at all until it is gone, so clear it before anything (including the auto start) runs
         TUNController.CleanupStaleRoutes();
 
+        // same for the hotspot: a killed Netrix leaves the tethering preference pointing at a dead tunnel
+        Task.Run(HotspotSharing.RecoverStalePreference).Forget();
+
         // Check for updates
         if (Global.Settings.CheckUpdateWhenOpened)
             CheckUpdateAsync().Forget();

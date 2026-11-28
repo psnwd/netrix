@@ -1,3 +1,4 @@
+using System.Net.NetworkInformation;
 using Microsoft.Win32;
 using Windows.Networking.Connectivity;
 using Windows.Networking.NetworkOperators;
@@ -43,6 +44,34 @@ public static class HotspotSharing
         catch (Exception e)
         {
             Log.Warning(e, "Hotspot: could not set the public interface");
+        }
+    }
+
+    /// <summary>
+    ///     A Netrix that was killed leaves <c>PreferredPublicInterface</c> pointing at a Wintun adapter that no
+    ///     longer exists, so the next hotspot start shares a dead interface and the devices lose their network.
+    ///     Drop the value when the adapter it names is gone; Windows then falls back to what it would pick itself.
+    /// </summary>
+    public static void RecoverStalePreference()
+    {
+        try
+        {
+            using var key = Registry.LocalMachine.OpenSubKey(IcsKey, true);
+            if (key?.GetValue("PreferredPublicInterface") is not byte[] { Length: 16 } bytes)
+                return;
+
+            var id = new Guid(bytes);
+            var present = NetworkInterface.GetAllNetworkInterfaces()
+                .Any(n => string.Equals(n.Id, id.ToString(), StringComparison.OrdinalIgnoreCase));
+            if (present)
+                return;
+
+            key.DeleteValue("PreferredPublicInterface", false);
+            Log.Warning("Hotspot: dropped a stale public interface preference ({Adapter})", id);
+        }
+        catch (Exception e)
+        {
+            Log.Debug(e, "Hotspot: stale public interface check failed");
         }
     }
 
