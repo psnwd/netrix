@@ -143,4 +143,19 @@ public class AdBlockSource
     public string Url { get; set; } = string.Empty;
 
     public bool Enabled { get; set; } = true;
+
+    /// <summary>
+    ///     Rules this source contributed on the last update
+    /// </summary>
+    public int LastCount { get; set; }
+
+    /// <summary>
+    ///     Last successful download of this source, UTC
+    /// </summary>
+    public DateTime? LastSuccessUtc { get; set; }
+
+    /// <summary>
+    ///     Why the last download failed; empty when it worked or the cached copy was used
+    /// </summary>
+    public string? LastError { get; set; }
 }

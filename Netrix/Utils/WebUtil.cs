@@ -47,6 +47,36 @@ public static class WebUtil
     }
 
     /// <summary>
+    ///     Conditional GET: sends the stored validators, so an unchanged file answers 304 with no body instead
+    ///     of a few megabytes again. Returns the validators of the reply for the next call.
+    /// </summary>
+    public static async Task<(HttpStatusCode Status, string Text, string? ETag, string? LastModified)>
+        DownloadStringConditionalAsync(string url, string? etag, string? lastModified, int? timeout = null,
+            Encoding? encoding = null)
+    {
+        using var cts = new CancellationTokenSource(timeout ?? DefaultGetTimeout);
+        using var req = CreateRequest(url);
+
+        if (!etag.IsNullOrEmpty())
+            req.Headers.TryAddWithoutValidation("If-None-Match", etag);
+        if (!lastModified.IsNullOrEmpty())
+            req.Headers.TryAddWithoutValidation("If-Modified-Since", lastModified);
+
+        using var response = await Client.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, cts.Token);
+        var newETag = response.Headers.ETag?.Tag ?? etag;
+        var newLastModified = response.Content.Headers.LastModified?.ToString("R") ?? lastModified;
+
+        if (response.StatusCode == HttpStatusCode.NotModified)
+            return (response.StatusCode, string.Empty, newETag, newLastModified);
+
+        response.EnsureSuccessStatusCode();
+
+        await using var input = await response.Content.ReadAsStreamAsync(cts.Token);
+        using var reader = new StreamReader(input, encoding ?? Encoding.UTF8);
+        return (response.StatusCode, await reader.ReadToEndAsync(cts.Token), newETag, newLastModified);
+    }
+
+    /// <summary>
     ///     Redirect target of <paramref name="url" /> without following it (the shared client follows redirects).
     ///     Used where the redirect itself carries the information, e.g. GitHub's /releases/latest → /releases/tag/x.
     /// </summary>

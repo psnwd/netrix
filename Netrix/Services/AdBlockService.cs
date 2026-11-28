@@ -1,5 +1,7 @@
 using System.Net;
+using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using Microsoft.VisualStudio.Threading;
 using Netrix.Models;
 using Netrix.Utils;
@@ -250,22 +252,66 @@ public static class AdBlockService
         var domains = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var allowed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var errors = new List<string>();
+        var cache = LoadCache();
 
         foreach (var source in sources)
         {
             progress?.Report(i18N.TranslateFormat("Downloading {0}...", source.Name));
+            cache.TryGetValue(source.Url, out var entry);
+            var cachedFile = CachedSourceFile(source.Url);
+
             try
             {
-                var (_, text) = await DownloadSourceAsync(source);
-                using var reader = new StringReader(text);
-                ParseInto(reader, domains, allowed);
+                // validators are only meaningful together with the local copy they describe
+                var hasCache = File.Exists(cachedFile);
+                var (status, text, etag, lastModified) = await DownloadSourceAsync(source,
+                    hasCache ? entry?.ETag : null,
+                    hasCache ? entry?.LastModified : null);
+
+                if (status == HttpStatusCode.NotModified && hasCache)
+                {
+                    // the file is unchanged, its domains come from the local copy instead of 5 MB again
+                    source.LastCount = ReadCachedSource(cachedFile, domains, allowed);
+                    Log.Information("Ad block source {Name} not modified since {Time}", source.Name, entry?.FetchedUtc);
+                }
+                else
+                {
+                    var sourceDomains = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    var sourceAllowed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    using (var reader = new StringReader(text))
+                        ParseInto(reader, sourceDomains, sourceAllowed);
+
+                    sourceDomains.ExceptWith(sourceAllowed);
+                    domains.UnionWith(sourceDomains);
+                    allowed.UnionWith(sourceAllowed);
+
+                    WriteCachedSource(cachedFile, sourceDomains, sourceAllowed);
+                    cache[source.Url] = new SourceCache(etag, lastModified, DateTime.UtcNow);
+                    source.LastCount = sourceDomains.Count;
+                }
+
+                source.LastSuccessUtc = DateTime.UtcNow;
+                source.LastError = null;
             }
             catch (Exception e)
             {
                 Log.Warning(e, "Download ad block source {Name} ({Url}) failed", source.Name, source.Url);
-                errors.Add($"{source.Name}: {e.Message}");
+                source.LastError = e.Message;
+
+                // a flaky link must not silently shrink the list: reuse the last copy of this source
+                if (File.Exists(cachedFile))
+                {
+                    source.LastCount = ReadCachedSource(cachedFile, domains, allowed);
+                    Log.Warning("Using the cached copy of {Name}", source.Name);
+                }
+                else
+                {
+                    errors.Add($"{source.Name}: {e.Message}");
+                }
             }
         }
+
+        SaveCache(cache);
 
         domains.ExceptWith(allowed);
 
@@ -294,15 +340,17 @@ public static class AdBlockService
 
     /// <summary>
     ///     Download one source, retrying a connection level failure once: the resolver can answer "no data"
-    ///     while the tunnel is coming up, and a plain re-download a few seconds later succeeds.
+    ///     while the tunnel is coming up, and a plain re-download a few seconds later succeeds. Conditional
+    ///     headers make an unchanged list a 304 with no body instead of several megabytes.
     /// </summary>
-    private static async Task<(HttpStatusCode Status, string Text)> DownloadSourceAsync(AdBlockSource source)
+    private static async Task<(HttpStatusCode Status, string Text, string? ETag, string? LastModified)>
+        DownloadSourceAsync(AdBlockSource source, string? etag, string? lastModified)
     {
         for (var attempt = 0; ; attempt++)
         {
             try
             {
-                return await WebUtil.DownloadStringAsync(WebUtil.CreateRequest(source.Url, 120000));
+                return await WebUtil.DownloadStringConditionalAsync(source.Url, etag, lastModified, 120000);
             }
             catch (Exception e) when (attempt == 0 && e is HttpRequestException or TaskCanceledException)
             {
@@ -312,6 +360,129 @@ public static class AdBlockService
             }
         }
     }
+
+    #region Per source cache
+
+    private sealed class SourceCache
+    {
+        public SourceCache()
+        {
+        }
+
+        public SourceCache(string? etag, string? lastModified, DateTime fetchedUtc)
+        {
+            ETag = etag;
+            LastModified = lastModified;
+            FetchedUtc = fetchedUtc;
+        }
+
+        public string? ETag { get; set; }
+
+        public string? LastModified { get; set; }
+
+        public DateTime FetchedUtc { get; set; }
+    }
+
+    private static string CacheDirectory => Path.Combine(DataDirectory, "cache");
+
+    private static string CacheIndexFile => Path.Combine(CacheDirectory, "index.json");
+
+    /// <summary>
+    ///     File holding the parsed result of one source, named after the URL so a rename keeps the entry
+    /// </summary>
+    private static string CachedSourceFile(string url)
+    {
+        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(url))).ToLowerInvariant();
+        return Path.Combine(CacheDirectory, hash[..16] + ".txt");
+    }
+
+    private static Dictionary<string, SourceCache> LoadCache()
+    {
+        try
+        {
+            if (File.Exists(CacheIndexFile))
+                return JsonSerializer.Deserialize<Dictionary<string, SourceCache>>(File.ReadAllText(CacheIndexFile))
+                       ?? new Dictionary<string, SourceCache>();
+        }
+        catch (Exception e)
+        {
+            Log.Warning(e, "Read the ad blocker cache index failed");
+        }
+
+        return new Dictionary<string, SourceCache>();
+    }
+
+    private static void SaveCache(Dictionary<string, SourceCache> cache)
+    {
+        try
+        {
+            Directory.CreateDirectory(CacheDirectory);
+            var temp = CacheIndexFile + ".tmp";
+            File.WriteAllText(temp, JsonSerializer.Serialize(cache), new UTF8Encoding(false));
+            File.Move(temp, CacheIndexFile, true);
+        }
+        catch (Exception e)
+        {
+            Log.Warning(e, "Write the ad blocker cache index failed");
+        }
+    }
+
+    /// <summary>
+    ///     Domains of one source as written by <see cref="WriteCachedSource" />; allow entries start with '!'
+    /// </summary>
+    private static int ReadCachedSource(string path, ISet<string> domains, ISet<string> allowed)
+    {
+        var count = 0;
+        try
+        {
+            foreach (var line in File.ReadLines(path))
+            {
+                var value = line.Trim();
+                if (value.Length < 2)
+                    continue;
+
+                if (value[0] == '!')
+                {
+                    allowed.Add(value[1..]);
+                    continue;
+                }
+
+                domains.Add(value);
+                count++;
+            }
+        }
+        catch (Exception e)
+        {
+            Log.Warning(e, "Read the cached ad block source {Path} failed", path);
+        }
+
+        return count;
+    }
+
+    private static void WriteCachedSource(string path, IEnumerable<string> domains, IEnumerable<string> allowed)
+    {
+        try
+        {
+            Directory.CreateDirectory(CacheDirectory);
+            var temp = path + ".tmp";
+            using (var writer = new StreamWriter(temp, false, new UTF8Encoding(false)))
+            {
+                foreach (var domain in domains)
+                    writer.WriteLine(domain);
+
+                foreach (var domain in allowed)
+                    writer.WriteLine("!" + domain);
+            }
+
+            File.Move(temp, path, true);
+        }
+        catch (Exception e)
+        {
+            Log.Warning(e, "Write the cached ad block source {Path} failed", path);
+        }
+    }
+
+    #endregion
 
     /// <summary>
     ///     Replace the Netrix block in the Windows hosts file, or remove it when PC blocking is off
