@@ -107,6 +107,7 @@ namespace Netrix.Forms
             this.CheckBetaUpdateCheckBox = new System.Windows.Forms.CheckBox();
             this.UpdateServersWhenOpenedCheckBox = new System.Windows.Forms.CheckBox();
             this.AioDNSTabPage = new System.Windows.Forms.TabPage();
+            this.StrictFallbackCheckBox = new System.Windows.Forms.CheckBox();
             this.ChinaDNSLabel = new System.Windows.Forms.Label();
             this.ChinaDNSTextBox = new System.Windows.Forms.TextBox();
             this.OtherDNSLabel = new System.Windows.Forms.Label();
@@ -909,6 +910,7 @@ namespace Netrix.Forms
             this.AioDNSTabPage.Controls.Add(this.OtherDNSTextBox);
             this.AioDNSTabPage.Controls.Add(this.AioDNSListenPortLabel);
             this.AioDNSTabPage.Controls.Add(this.AioDNSListenPortTextBox);
+            this.AioDNSTabPage.Controls.Add(this.StrictFallbackCheckBox);
             this.AioDNSTabPage.Location = new System.Drawing.Point(4, 29);
             this.AioDNSTabPage.Name = "AioDNSTabPage";
             this.AioDNSTabPage.Padding = new System.Windows.Forms.Padding(3);
@@ -916,6 +918,16 @@ namespace Netrix.Forms
             this.AioDNSTabPage.TabIndex = 5;
             this.AioDNSTabPage.Text = "AioDNS";
             this.AioDNSTabPage.UseVisualStyleBackColor = true;
+            // 
+            // StrictFallbackCheckBox
+            // 
+            this.StrictFallbackCheckBox.AutoSize = true;
+            this.StrictFallbackCheckBox.Location = new System.Drawing.Point(15, 140);
+            this.StrictFallbackCheckBox.Name = "StrictFallbackCheckBox";
+            this.StrictFallbackCheckBox.Size = new System.Drawing.Size(330, 21);
+            this.StrictFallbackCheckBox.TabIndex = 6;
+            this.StrictFallbackCheckBox.Text = "Strict: no fallback resolver (fail instead of leaking)";
+            this.StrictFallbackCheckBox.UseVisualStyleBackColor = true;
             // 
             // ChinaDNSLabel
             // 
@@ -1106,6 +1118,7 @@ namespace Netrix.Forms
         private System.Windows.Forms.Label AioDNSListenPortLabel;
         private System.Windows.Forms.TextBox AioDNSListenPortTextBox;
         private System.Windows.Forms.Label OtherDNSLabel;
+        private System.Windows.Forms.CheckBox StrictFallbackCheckBox;
         private System.Windows.Forms.Label ChinaDNSLabel;
         private System.Windows.Forms.TextBox OtherDNSTextBox;
         private System.Windows.Forms.TextBox ChinaDNSTextBox;

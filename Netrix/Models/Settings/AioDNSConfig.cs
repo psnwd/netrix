@@ -10,4 +10,9 @@ public class AioDNSConfig
 
     [JsonIgnore]
     public ushort ListenPort { get; set; } = 53;
+
+    /// <summary>
+    ///     Never fall back to the resolver of the physical adapter: fail the lookup instead of leaking it
+    /// </summary>
+    public bool Strict { get; set; }
 }

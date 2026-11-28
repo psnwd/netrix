@@ -25,13 +25,15 @@ public class DNSController : IController
 
         // The upstreams above usually go through the tunnel. When it cannot carry traffic, every lookup
         // used to time out and the machine lost DNS completely; the resolvers of the physical adapters
-        // are not routed into the tunnel, so they still answer.
+        // are not routed into the tunnel, so they still answer. Strict mode refuses that leak.
         var viaTunnel = new[]
         {
             Utils.Utils.GetHostFromUri(aioDnsConfig.ChinaDNS),
             Utils.Utils.GetHostFromUri(aioDnsConfig.OtherDNS)
         };
-        Dial(NameList.TYPE_FDNS, string.Join(',', NetworkInterfaceUtils.FallbackResolvers(viaTunnel)));
+        Dial(NameList.TYPE_FDNS, aioDnsConfig.Strict
+            ? string.Empty
+            : string.Join(',', NetworkInterfaceUtils.FallbackResolvers(viaTunnel)));
 
         if (!await InitAsync())
             throw new MessageException("AioDNS start failed.");

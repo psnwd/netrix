@@ -79,6 +79,7 @@ public partial class SettingForm : BindingForm
             (OtherDNSTextBox, "DNS server for all other lookups. Format: tcp://1.1.1.1:53 or tls://host:853."),
             (AioDNSListenPortLabel, "Local port of Netrix's own DNS service. Change only if 53 or this port is taken."),
             (AioDNSListenPortTextBox, "Local port of Netrix's own DNS service. Change only if this port is taken."),
+            (StrictFallbackCheckBox, "When the tunnel's resolver fails, answer SERVFAIL instead of asking the resolver of the physical adapter, which is unfiltered and belongs to the ISP. Preferable for privacy, at the cost of losing DNS while the tunnel is unhealthy."),
             // Save
             (ControlButton, "Save the settings (Enter)."));
 
@@ -250,6 +251,10 @@ public partial class SettingForm : BindingForm
         BindTextBox(ChinaDNSTextBox, _ => true, s => Global.Settings.AioDNS.ChinaDNS = s, Global.Settings.AioDNS.ChinaDNS);
 
         BindTextBox(OtherDNSTextBox, _ => true, s => Global.Settings.AioDNS.OtherDNS = s, Global.Settings.AioDNS.OtherDNS);
+
+        BindCheckBox(StrictFallbackCheckBox,
+            b => Global.Settings.AioDNS.Strict = b,
+            Global.Settings.AioDNS.Strict);
 
         BindTextBox(AioDNSListenPortTextBox,
             s => ushort.TryParse(s, out _),
