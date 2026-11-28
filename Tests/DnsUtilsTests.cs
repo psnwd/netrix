@@ -31,7 +31,8 @@ namespace Tests
             // the same name, seeded as if the dynamic DNS moved the server: the old address must not be used
             DnsUtils.SeedCache("localhost", IPAddress.Parse("203.0.113.9"), DateTime.UtcNow.AddMinutes(-1));
 
-            var result = await DnsUtils.LookupAsync("localhost");
+            // generous timeout: the point is the expiry, not how fast the machine resolves localhost
+            var result = await DnsUtils.LookupAsync("localhost", timeout: 15_000);
 
             Assert.IsNotNull(result);
             Assert.AreNotEqual("203.0.113.9", result.ToString());

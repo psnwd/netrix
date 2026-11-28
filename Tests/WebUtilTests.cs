@@ -13,18 +13,35 @@ namespace Tests
     {
         private static (HttpListener, string) Serve(Action<HttpListenerContext> handler)
         {
-            var port = new Random().Next(20000, 40000);
-            var l = new HttpListener();
-            l.Prefixes.Add($"http://127.0.0.1:{port}/");
-            l.Start();
-            _ = Task.Run(async () =>
+            // a random port can be taken (another test, another process); try a few instead of failing the run
+            for (var attempt = 0; attempt < 10; attempt++)
             {
-                while (l.IsListening)
+                var port = new Random().Next(20000, 60000);
+                var listener = new HttpListener();
+                listener.Prefixes.Add($"http://127.0.0.1:{port}/");
+
+                try
                 {
-                    try { handler(await l.GetContextAsync()); } catch { }
+                    listener.Start();
                 }
-            });
-            return (l, $"http://127.0.0.1:{port}/");
+                catch (HttpListenerException)
+                {
+                    listener.Close();
+                    continue;
+                }
+
+                _ = Task.Run(async () =>
+                {
+                    while (listener.IsListening)
+                    {
+                        try { handler(await listener.GetContextAsync()); } catch { }
+                    }
+                });
+
+                return (listener, $"http://127.0.0.1:{port}/");
+            }
+
+            throw new InvalidOperationException("no free port for the test listener");
         }
 
         [TestMethod]
