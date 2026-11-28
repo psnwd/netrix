@@ -16,6 +16,7 @@ public class GamingForm : Form
     private readonly DataGridView _grid = new();
     private readonly Label _pathLabel = new();
     private readonly Label _statusLabel = new();
+    private readonly Label _killStatusLabel = new();
 
     private readonly CheckBox _regionCheck = new();
     private readonly CheckBox _jitterCheck = new();
@@ -73,7 +74,7 @@ public class GamingForm : Form
         _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "History", HeaderText = "History", FillWeight = 45 });
         _grid.DoubleClick += (_, _) => UseSelected();
 
-        var options = new Panel { Dock = DockStyle.Bottom, Height = 210, Padding = new Padding(12, 8, 12, 8) };
+        var options = new Panel { Dock = DockStyle.Bottom, Height = 232, Padding = new Padding(12, 8, 12, 8) };
 
         _pathLabel.Location = new Point(12, 8);
         _pathLabel.Size = new Size(540, 20);
@@ -84,6 +85,11 @@ public class GamingForm : Form
         _statusLabel.Size = new Size(540, 18);
         _statusLabel.ForeColor = SystemColors.GrayText;
         _statusLabel.Font = new Font("Segoe UI", 8.25f);
+
+        _killStatusLabel.Location = new Point(12, 202);
+        _killStatusLabel.Size = new Size(580, 18);
+        _killStatusLabel.ForeColor = SystemColors.GrayText;
+        _killStatusLabel.Font = new Font("Segoe UI", 8.25f);
 
         _regionCheck.Text = i18N.Translate("Show the country of each server");
         _regionCheck.AutoSize = true;
@@ -249,6 +255,8 @@ public class GamingForm : Form
         _rulesBox.Lines = Config.AutoProfileRules
             .Select(rule => $"{rule.Process}={rule.Profile}")
             .ToArray();
+
+        UpdateKillSwitchStatus();
     }
 
     private bool ReadRules(out List<GamingRule> rules)
@@ -298,7 +306,25 @@ public class GamingForm : Form
         Log.Information("Gaming settings saved: mtu={Mtu}, watchdog={Watchdog}, killSwitch={Kill}, autoProfile={Auto}",
             Config.TunMtu, Config.Watchdog, Config.KillSwitch, Config.AutoProfile);
 
-        MessageBoxX.Show(i18N.Translate("Saved. The MTU and the kill switch apply on the next Start."));
+        MessageBoxX.Show(i18N.Translate("Saved. The MTU is applied to the running tunnel when it is up."));
+    }
+
+    /// <summary>
+    ///     Say what the kill switch is doing: engaged, waiting for the next Start, unavailable because of the
+    ///     hotspot, or failed with a reason. Silence was the previous behaviour and it hid a real hole.
+    /// </summary>
+    private void UpdateKillSwitchStatus()
+    {
+        if (!Config.KillSwitch)
+            _killStatusLabel.Text = i18N.Translate("Kill switch: off");
+        else if (GamingService.KillSwitchSkipReason is { } reason)
+            _killStatusLabel.Text = i18N.TranslateFormat("Kill switch: unavailable ({0})", reason);
+        else if (KillSwitch.IsEngaged)
+            _killStatusLabel.Text = i18N.Translate("Kill switch: engaged");
+        else if (KillSwitch.LastError is { } error)
+            _killStatusLabel.Text = i18N.TranslateFormat("Kill switch: not engaged ({0})", error);
+        else
+            _killStatusLabel.Text = i18N.Translate("Kill switch: on, engages on the next Start");
     }
 
     private void ApplyPreset()

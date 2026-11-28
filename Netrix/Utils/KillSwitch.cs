@@ -29,6 +29,11 @@ public static class KillSwitch
     public static bool IsEngaged { get; private set; }
 
     /// <summary>
+    ///     Why the last engage attempt failed, so the window can say it instead of leaving a silent hole
+    /// </summary>
+    public static string? LastError { get; private set; }
+
+    /// <summary>
     ///     The actions read before engaging. Kept in memory as well as on disk: if the marker is gone (hand
     ///     deleted, disk full) the switch must still be able to restore what it changed.
     /// </summary>
@@ -53,10 +58,12 @@ public static class KillSwitch
                 SetDefaultOutbound(policy, profile, ActionBlock);
 
             IsEngaged = true;
+            LastError = null;
             Log.Information("Kill switch engaged: outbound is blocked except Netrix");
         }
         catch (Exception e)
         {
+            LastError = e.Message;
             Log.Error(e, "Kill switch could not be engaged, restoring the firewall");
             Disengage();
         }
@@ -107,6 +114,7 @@ public static class KillSwitch
         }
 
         Log.Information("Kill switch disengaged");
+        LastError = null;
     }
 
     private static Dictionary<int, int>? ReadMarker()

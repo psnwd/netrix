@@ -90,8 +90,8 @@ public class HelpForm : Form
             "# Switches",
             "- TUN MTU|1500 by default. 1400 keeps game UDP from fragmenting on mobile and CGNAT links; the gaming preset sets it.",
             "- Watchdog|every N seconds Netrix checks that the server still resolves and accepts a connection. After two failures the tunnel is stopped and started again, and the window state follows.",
-            "- Kill switch|while started, the firewall blocks outbound traffic from every program except Netrix, so traffic that would leave around a dead tunnel is dropped instead of leaking the real address. It also blocks apps a mode deliberately lets bypass the tunnel. The previous firewall state is restored on Stop and at the next start.",
-            "- Auto profile|one rule per line, game.exe=Profile, using the quick-start profiles from the main window. When the game appears the profile starts; when it exits the profile stops."
+            "- Kill switch|while started, the firewall blocks outbound traffic from every program except Netrix, so traffic that would leave around a dead tunnel is dropped instead of leaking the real address. It also blocks apps a mode deliberately lets bypass the tunnel, and it cannot be used together with Share over Wi-Fi hotspot: forwarded device traffic is sent by a system service, which the switch would have to allow for every service. The window says when it is engaged, unavailable or failed. The previous firewall state is restored on Stop and at the next start.",
+            "- Auto profile|one rule per line, game.exe=Profile, using the quick-start profiles from the main window. When the game appears the profile starts; when it exits the profile stops, even if it was still starting."
         }),
         ("Nothing loads", new[]
         {

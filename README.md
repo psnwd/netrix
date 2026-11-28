@@ -97,9 +97,9 @@ If a list cannot be applied, the dialog's status line says why.
 
 - **Path quality**: a test connects a few times through the route in use and reports average round trip, **jitter** (mean difference between samples) and **loss** (probes that never answered). Games feel jitter and loss before they feel the average.
 - **Servers**: country from the bundled GeoLite2 database, the delay test's number and a sparkline of recent measurements. *Use best* selects the fastest one in the main window.
-- **TUN MTU**: 1500 by default; the gaming preset sets 1400, which keeps game UDP from fragmenting on mobile and CGNAT links. Applies on the next Start.
-- **Watchdog** (off by default): checks every N seconds that the server still resolves and accepts a connection; after two failures it restarts the tunnel.
-- **Kill switch** (off by default): while started, the firewall's outbound default becomes Block and only Netrix is allowed, so traffic that would leave around a dead tunnel is dropped instead of leaking the real address. It also blocks apps a mode deliberately lets bypass the tunnel. Restored on Stop and at the next start.
+- **TUN MTU**: 1500 by default; the gaming preset sets 1400, which keeps game UDP from fragmenting on mobile and CGNAT links. Applied to a running tunnel when you save.
+- **Watchdog** (off by default): checks every N seconds that the server still resolves and accepts a connection; after two failures it restarts the tunnel, with a 5-minute back-off after three restarts in a row.
+- **Kill switch** (off by default): while started, the firewall's outbound default becomes Block and only Netrix is allowed, so traffic that would leave around a dead tunnel is dropped instead of leaking the real address. It also blocks apps a mode deliberately lets bypass the tunnel, and it cannot be combined with the Wi-Fi hotspot (forwarded traffic comes from a system service). The window reports engaged / unavailable / failed. Restored on Stop and at the next start.
 - **Auto profile** (off by default): `game.exe=Profile` rules start a quick-start profile when the game runs and stop it when the game exits.
 
 ## Skip an app or an IP

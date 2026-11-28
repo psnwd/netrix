@@ -214,7 +214,12 @@ public static class GamingService
     public static void OnTunnelStarted()
     {
         if (Config.KillSwitch)
-            KillSwitch.Engage();
+        {
+            if (KillSwitchSkipReason is { } reason)
+                Log.Warning("Kill switch not engaged: {Reason}", reason);
+            else
+                KillSwitch.Engage();
+        }
 
         if (Config.Watchdog)
             StartWatchdog();
@@ -229,6 +234,22 @@ public static class GamingService
     }
 
     /// <summary>
+    ///     Why the kill switch cannot be used with the current settings, empty when it can. The hotspot is the
+    ///     one conflict: forwarded device traffic is sent by a system service, which a program scoped allow
+    ///     list would have to open up completely.
+    /// </summary>
+    public static string? KillSwitchSkipReason
+    {
+        get
+        {
+            if (!Global.Settings.ShareOverHotspot)
+                return null;
+
+            return i18N.Translate("the hotspot forwards device traffic as a system service, which the kill switch cannot allow without opening every service");
+        }
+    }
+
+    /// <summary>
     ///     Re-apply the settings that live outside the dialog. Saving the dialog while the tunnel runs has to
     ///     reconcile the kill switch and the watchdog with the new switches, not just the auto profile watcher:
     ///     otherwise unticking the kill switch left outbound blocked until the next Stop.
@@ -238,14 +259,25 @@ public static class GamingService
         var tunnelUp = IsTunnelUp();
 
         if (Config.KillSwitch && tunnelUp)
-            KillSwitch.Engage();
+        {
+            if (KillSwitchSkipReason is { } reason)
+                Log.Warning("Kill switch not engaged: {Reason}", reason);
+            else
+                KillSwitch.Engage();
+        }
         else if (KillSwitch.IsEngaged)
+        {
             KillSwitch.Disengage();
+        }
 
         if (Config.Watchdog && tunnelUp)
             StartWatchdog();
         else
             StopWatchdog();
+
+        // an MTU change can be applied to the running adapter instead of waiting for the next Start
+        if (tunnelUp)
+            _ = ApplyMtuAsync();
 
         StopAutoProfile();
         if (Config.AutoProfile)
@@ -260,6 +292,38 @@ public static class GamingService
     {
         return MainController.ModeController != null || MainController.ServerController != null;
     }
+
+    /// <summary>
+    ///     Set the MTU on the adapter that is already running, so a change does not have to wait for a restart.
+    ///     The adapter name is the one the TUN controller creates (see TUNController.interfaceName).
+    /// </summary>
+    public static async Task ApplyMtuAsync()
+    {
+        try
+        {
+            var mtu = Math.Clamp(Config.TunMtu, 1280, 1500).ToString();
+            using var process = Process.Start(new ProcessStartInfo("netsh.exe",
+                $"interface ipv4 set subinterface \"{TunAdapterName}\" mtu={mtu} store=active")
+            {
+                CreateNoWindow = true,
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true
+            });
+
+            if (process == null)
+                return;
+
+            await process.WaitForExitAsync();
+            Log.Information("Tunnel MTU set to {Mtu} on the running adapter (exit {Code})", mtu, process.ExitCode);
+        }
+        catch (Exception e)
+        {
+            Log.Warning(e, "Setting the MTU on the running adapter failed");
+        }
+    }
+
+    private const string TunAdapterName = "netrix";
 
     #endregion
 

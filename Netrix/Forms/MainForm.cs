@@ -749,7 +749,9 @@ public partial class MainForm : Form
     }
 
     /// <summary>
-    ///     Stop the tunnel the auto profile watcher started, because its game exited
+    ///     Stop the tunnel the auto profile watcher started, because its game exited. The start may still be
+    ///     in flight, so wait for it to settle instead of giving up: a game that is closed during the handshake
+    ///     used to leave the tunnel running with nothing behind it.
     /// </summary>
     public void StopTunnelFromAutoProfile()
     {
@@ -759,8 +761,16 @@ public partial class MainForm : Form
             return;
         }
 
-        if (State == State.Started)
-            _ = StopCoreAsync();
+        _ = StopWhenSettledAsync();
+
+        async Task StopWhenSettledAsync()
+        {
+            for (var i = 0; i < 40 && State == State.Starting; i++)
+                await Task.Delay(250);
+
+            if (State == State.Started)
+                await StopCoreAsync();
+        }
     }
 
     private async void ControlButton_Click(object? sender, EventArgs? e)
