@@ -108,6 +108,7 @@ namespace Netrix.Forms
             this.UpdateServersWhenOpenedCheckBox = new System.Windows.Forms.CheckBox();
             this.AioDNSTabPage = new System.Windows.Forms.TabPage();
             this.StrictFallbackCheckBox = new System.Windows.Forms.CheckBox();
+            this.DnsPresetLabel = new System.Windows.Forms.Label();
             this.ChinaDNSLabel = new System.Windows.Forms.Label();
             this.ChinaDNSTextBox = new System.Windows.Forms.TextBox();
             this.OtherDNSLabel = new System.Windows.Forms.Label();
@@ -911,6 +912,7 @@ namespace Netrix.Forms
             this.AioDNSTabPage.Controls.Add(this.AioDNSListenPortLabel);
             this.AioDNSTabPage.Controls.Add(this.AioDNSListenPortTextBox);
             this.AioDNSTabPage.Controls.Add(this.StrictFallbackCheckBox);
+            this.AioDNSTabPage.Controls.Add(this.DnsPresetLabel);
             this.AioDNSTabPage.Location = new System.Drawing.Point(4, 29);
             this.AioDNSTabPage.Name = "AioDNSTabPage";
             this.AioDNSTabPage.Padding = new System.Windows.Forms.Padding(3);
@@ -918,6 +920,17 @@ namespace Netrix.Forms
             this.AioDNSTabPage.TabIndex = 5;
             this.AioDNSTabPage.Text = "AioDNS";
             this.AioDNSTabPage.UseVisualStyleBackColor = true;
+            // 
+            // DnsPresetLabel
+            // 
+            this.DnsPresetLabel.AutoSize = false;
+            this.DnsPresetLabel.Font = new System.Drawing.Font("Segoe UI", 8.25F);
+            this.DnsPresetLabel.ForeColor = System.Drawing.SystemColors.GrayText;
+            this.DnsPresetLabel.Location = new System.Drawing.Point(15, 168);
+            this.DnsPresetLabel.Name = "DnsPresetLabel";
+            this.DnsPresetLabel.Size = new System.Drawing.Size(430, 60);
+            this.DnsPresetLabel.TabIndex = 7;
+            this.DnsPresetLabel.Text = "Encrypted presets (tls:// is DNS over TLS): tls://1.1.1.1:853, tls://dns.google:853, tls://dns.quad9.net:853. A plain tcp:// or udp:// server is sent unencrypted.";
             // 
             // StrictFallbackCheckBox
             // 
@@ -1119,6 +1132,7 @@ namespace Netrix.Forms
         private System.Windows.Forms.TextBox AioDNSListenPortTextBox;
         private System.Windows.Forms.Label OtherDNSLabel;
         private System.Windows.Forms.CheckBox StrictFallbackCheckBox;
+        private System.Windows.Forms.Label DnsPresetLabel;
         private System.Windows.Forms.Label ChinaDNSLabel;
         private System.Windows.Forms.TextBox OtherDNSTextBox;
         private System.Windows.Forms.TextBox ChinaDNSTextBox;
