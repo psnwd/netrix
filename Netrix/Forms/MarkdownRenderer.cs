@@ -13,6 +13,13 @@ internal static class MarkdownRenderer
 {
     private const string BodyFont = "Segoe UI";
     private const string CodeFont = "Consolas";
+    private const float BodySize = 9.5f;
+
+    /// <summary>Left indent of one nesting level, in pixels.</summary>
+    private const int IndentPx = 14;
+
+    /// <summary>Margin kept left of every paragraph and right of the text, in pixels.</summary>
+    private const int GutterPx = 6;
 
     private static readonly Regex HeadingPattern = new(@"^(#{1,6})\s+(.*)$", RegexOptions.Compiled);
     private static readonly Regex BulletPattern = new(@"^(\s*)[-*+]\s+(.*)$", RegexOptions.Compiled);
@@ -40,6 +47,7 @@ internal static class MarkdownRenderer
         box.DetectUrls = true;
 
         var inCodeBlock = false;
+        var emptyLineWritten = false;
 
         foreach (var raw in markdown.Replace("\r\n", "\n").Split('\n'))
         {
@@ -53,47 +61,53 @@ internal static class MarkdownRenderer
 
             if (inCodeBlock)
             {
-                Append(box, line, new Span(line, Code: true), indent: 1, bullet: false);
+                Write(box, new[] { new Span(line, Code: true) }, BodySize, false, SystemColors.ControlText, 1, null);
+                emptyLineWritten = false;
                 continue;
             }
 
             if (line.Length == 0)
             {
-                box.AppendText(Environment.NewLine);
+                // at most one empty line in a row, and never one at the top
+                if (box.TextLength > 0 && !emptyLineWritten)
+                    box.AppendText(Environment.NewLine);
+
+                emptyLineWritten = true;
                 continue;
             }
 
             if (RulePattern.IsMatch(line))
             {
-                AppendRaw(box, new string('─', 48), italic: false, SystemColors.GrayText, italicFont: false);
+                Write(box, new[] { new Span(new string('─', 48)) }, BodySize, false, SystemColors.GrayText, 0, null);
+                emptyLineWritten = false;
                 continue;
             }
 
             var heading = HeadingPattern.Match(line);
             if (heading.Success)
             {
-                var level = heading.Groups[1].Length;
-                var size = level switch
+                var size = heading.Groups[1].Length switch
                 {
-                    1 => 14f,
-                    2 => 12.5f,
-                    3 => 11f,
-                    _ => 10f
+                    1 => 15f,
+                    2 => 13f,
+                    3 => 11.5f,
+                    _ => 10.5f
                 };
 
-                // a heading always starts on its own line, with a blank one before it except at the top
-                if (box.TextLength > 0)
+                // a heading keeps a blank line above it, except at the very top and after another blank line
+                if (box.TextLength > 0 && !emptyLineWritten)
                     box.AppendText(Environment.NewLine);
 
-                AppendLine(box, ParseInline(heading.Groups[2].Value), size, bold: true, SystemColors.ControlText,
-                    indent: 0);
+                Write(box, ParseInline(heading.Groups[2].Value), size, true, SystemColors.ControlText, 0, null);
+                emptyLineWritten = false;
                 continue;
             }
 
             var quote = QuotePattern.Match(line);
             if (quote.Success)
             {
-                AppendLine(box, ParseInline(quote.Groups[1].Value), 9.5f, bold: false, SystemColors.GrayText, indent: 1);
+                Write(box, ParseInline(quote.Groups[1].Value), BodySize, false, SystemColors.GrayText, 1, null);
+                emptyLineWritten = false;
                 continue;
             }
 
@@ -103,31 +117,31 @@ internal static class MarkdownRenderer
                     continue;
 
                 var cells = line.Trim().Trim('|').Split('|').Select(cell => cell.Trim()).ToArray();
-                AppendLine(box, ParseInline(string.Join("  ·  ", cells)), 9.5f, false, SystemColors.ControlText, 1);
+                Write(box, ParseInline(string.Join("  ·  ", cells)), BodySize, false, SystemColors.ControlText, 1, null);
+                emptyLineWritten = false;
                 continue;
             }
 
             var bullet = BulletPattern.Match(line);
             if (bullet.Success)
             {
-                Append(box, "\t", new Span(string.Empty), Level(bullet.Groups[1].Value), bullet: true);
-                AppendLine(box, ParseInline(bullet.Groups[2].Value), 9.5f, bold: false, SystemColors.ControlText,
-                    Level(bullet.Groups[1].Value), bullet: true);
+                Write(box, ParseInline(bullet.Groups[2].Value), BodySize, false, SystemColors.ControlText,
+                    Level(bullet.Groups[1].Value), "• ");
+                emptyLineWritten = false;
                 continue;
             }
 
             var numbered = NumberPattern.Match(line);
             if (numbered.Success)
             {
-                var indent = Level(numbered.Groups[1].Value);
-                Append(box, $"{numbered.Groups[2].Value}. ",
-                    new Span($"{numbered.Groups[2].Value}. "), indent, bullet: true);
-                AppendLine(box, ParseInline(numbered.Groups[3].Value), 9.5f, false, SystemColors.ControlText,
-                    indent, bullet: true);
+                Write(box, ParseInline(numbered.Groups[3].Value), BodySize, false, SystemColors.ControlText,
+                    Level(numbered.Groups[1].Value), $"{numbered.Groups[2].Value}. ");
+                emptyLineWritten = false;
                 continue;
             }
 
-            AppendLine(box, ParseInline(line), 9.5f, false, SystemColors.ControlText, 0);
+            Write(box, ParseInline(line), BodySize, false, SystemColors.ControlText, 0, null);
+            emptyLineWritten = false;
         }
 
         box.SelectionStart = 0;
@@ -172,24 +186,24 @@ internal static class MarkdownRenderer
         return spans.Count == 0 ? new[] { new Span(string.Empty) } : spans;
     }
 
-    private static void AppendLine(RichTextBox box, IReadOnlyList<Span> spans, float size, bool bold, Color colour,
-        int indent, bool bullet = false)
+    /// <summary>
+    ///     Write one paragraph. A marker ("• ", "1. ") is written as part of the line and the paragraph gets a
+    ///     hanging indent of exactly the marker width, so wrapped lines start under the text, not under the bullet.
+    /// </summary>
+    private static void Write(RichTextBox box, IReadOnlyList<Span> spans, float size, bool bold, Color colour,
+        int indent, string? marker)
     {
         var start = box.TextLength;
+        var markerWidth = MarkerWidth(marker, size);
 
-        if (bullet)
+        if (markerWidth > 0)
         {
             box.SelectionStart = box.TextLength;
             box.SelectionLength = 0;
             box.SelectionFont = new Font(BodyFont, size);
             box.SelectionColor = SystemColors.GrayText;
-            box.AppendText(new string(' ', indent * 4) + "• ");
-            start = box.TextLength;
-        }
-        else if (indent > 0)
-        {
-            box.AppendText(new string(' ', indent * 4));
-            start = box.TextLength;
+            box.SelectionBackColor = box.BackColor;
+            box.AppendText(marker);
         }
 
         foreach (var span in spans)
@@ -197,13 +211,26 @@ internal static class MarkdownRenderer
 
         box.AppendText(Environment.NewLine);
 
-        if (indent > 0 && !bullet)
-            AddIndent(box, start, indent);
+        box.SelectionStart = start;
+        box.SelectionLength = Math.Max(0, box.TextLength - start);
+        // SelectionIndent is where the first line starts; SelectionHangingIndent pushes the following lines
+        // right by the marker width, so a wrapped bullet lines up under the text instead of under the bullet
+        box.SelectionIndent = GutterPx + indent * IndentPx;
+        box.SelectionHangingIndent = markerWidth;
+        box.SelectionRightIndent = GutterPx;
+        box.SelectionLength = 0;
     }
 
-    private static void Append(RichTextBox box, string text, Span span, int indent, bool bullet)
+    /// <summary>
+    ///     Rendered width of the list marker, measured with the font the marker is drawn in.
+    /// </summary>
+    private static int MarkerWidth(string? marker, float size)
     {
-        AppendLine(box, new[] { span with { Text = text } }, 9.5f, false, SystemColors.ControlText, indent, bullet);
+        if (string.IsNullOrEmpty(marker))
+            return 0;
+
+        using var font = new Font(BodyFont, size);
+        return TextRenderer.MeasureText(marker, font, Size.Empty, TextFormatFlags.NoPadding).Width;
     }
 
     private static void AppendSpan(RichTextBox box, Span span, float size, bool bold, Color colour)
@@ -225,23 +252,5 @@ internal static class MarkdownRenderer
         box.SelectionBackColor = span.Code ? Color.FromArgb(238, 238, 238) : box.BackColor;
 
         box.AppendText(span.Text);
-    }
-
-    /// <summary>
-    ///     Hanging indent for a wrapped bullet: the text lines up under the bullet, not under the marker
-    /// </summary>
-    private static void AddIndent(RichTextBox box, int start, int indent)
-    {
-        box.SelectionStart = start;
-        box.SelectionLength = Math.Max(0, box.TextLength - start);
-        box.SelectionIndent = indent * 8;
-        box.SelectionRightIndent = 0;
-        box.SelectionHangingIndent = 0;
-        box.SelectionLength = 0;
-    }
-
-    private static void AppendRaw(RichTextBox box, string text, bool italic, Color colour, bool italicFont)
-    {
-        AppendLine(box, new[] { new Span(text, Italic: italic) }, 9.5f, false, colour, 0);
     }
 }
