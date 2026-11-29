@@ -4,6 +4,14 @@ All notable changes to Netrix. The format follows [Keep a Changelog](https://kee
 
 ## [Unreleased]
 
+## [2.1.5] - 2026-11-29
+
+### Fixed
+- Update prompt: the release notes lost their list layout. Every bullet was drawn on a line of its own above its text, numbered items got a second marker, wrapped lines started at the margin instead of under the text, and an empty line was left between all items. Bullets, numbers and wrapped lines are aligned again and headings get their own size.
+
+### Changed
+- NuGet: MaxMind.GeoIP2 6.2.0, Nullable.Extended.Analyzer 1.19.0, MSTest 4.5.3 and coverlet.collector 10.1.1.
+
 ## [2.1.4] - 2026-11-29
 
 ### Changed
@@ -149,3 +157,4 @@ Netrix is a fork of [Netch](https://github.com/NetchX/Netch) 1.9.7 by AmazingDM 
 [2.1.2]: https://github.com/psnwd/netrix/releases/tag/v2.1.2
 [2.1.3]: https://github.com/psnwd/netrix/releases/tag/v2.1.3
 [2.1.4]: https://github.com/psnwd/netrix/releases/tag/v2.1.4
+[2.1.5]: https://github.com/psnwd/netrix/releases/tag/v2.1.5
