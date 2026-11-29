@@ -2,10 +2,12 @@ package main
 
 import (
 	"bufio"
+	"encoding/json"
 	"fmt"
 	"net"
 	"net/url"
 	"os"
+	"sort"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -25,6 +27,8 @@ const (
 	TYPE_BLKC
 	TYPE_FDNS
 	TYPE_RELOAD
+	TYPE_STATS
+	TYPE_STATS_RESET
 )
 
 var (
@@ -74,6 +78,8 @@ func aiodns_dial(name int, value *C.char) bool {
 		BlockPath = ""
 		FallbackDNS = nil
 		setBlockList(map[string]struct{}{})
+		// counters describe the current tunnel session, not every session since the app started
+		resetStats()
 	case TYPE_LIST:
 		Path = C.GoString(value)
 	case TYPE_BLKC:
@@ -81,6 +87,11 @@ func aiodns_dial(name int, value *C.char) bool {
 	case TYPE_RELOAD:
 		// the list changed on disk after a refresh; re-read it without stopping the tunnel
 		loadBlockList(BlockPath)
+	case TYPE_STATS:
+		// write a snapshot for the window: counters, top blocked names and the recent queries
+		dumpStats(C.GoString(value))
+	case TYPE_STATS_RESET:
+		resetStats()
 	case TYPE_FDNS:
 		FallbackDNS = nil
 		for _, s := range strings.Split(C.GoString(value), ",") {
@@ -343,10 +354,12 @@ func handleServerName(w dns.ResponseWriter, m *dns.Msg) {
 
 func handleChinaDNS(w dns.ResponseWriter, m *dns.Msg) {
 	if blockedQuery(m) {
+		recordQuery(questionName(m), true)
 		handleBlocked(w, m)
 		return
 	}
 
+	recordQuery(questionName(m), false)
 	r, err := exchangeWithFallback(&CDNS, m, ChinaDNS)
 	if err != nil {
 		fmt.Printf("[aiodns] handleChinaDNS: %v\n", err)
@@ -361,10 +374,12 @@ func handleChinaDNS(w dns.ResponseWriter, m *dns.Msg) {
 
 func handleOtherDNS(w dns.ResponseWriter, m *dns.Msg) {
 	if blockedQuery(m) {
+		recordQuery(questionName(m), true)
 		handleBlocked(w, m)
 		return
 	}
 
+	recordQuery(questionName(m), false)
 	r, err := exchangeWithFallback(&ODNS, m, OtherDNS)
 	if err != nil {
 		fmt.Printf("[aiodns] handleOtherDNS: %v\n", err)
@@ -379,4 +394,140 @@ func handleOtherDNS(w dns.ResponseWriter, m *dns.Msg) {
 
 func main() {
 
+}
+
+// ---- statistics ----
+//
+// Counters for the window: how many lookups the service answered, how many it refused, which names it
+// refused and the most recent queries. Kept in memory; a snapshot is written to a file on request so no
+// marshalling has to cross the C boundary.
+
+type queryStat struct {
+	Name    string `json:"name"`
+	Blocked bool   `json:"blocked"`
+	Time    string `json:"time"`
+}
+
+type domainStat struct {
+	Name  string `json:"name"`
+	Count uint64 `json:"count"`
+}
+
+type statsSnapshot struct {
+	Started string       `json:"started"`
+	Total   uint64       `json:"total"`
+	Blocked uint64       `json:"blocked"`
+	Domains []domainStat `json:"domains"`
+	Recent  []queryStat  `json:"recent"`
+}
+
+const (
+	statsRecentCap  = 300
+	statsTopDomains = 100
+)
+
+var (
+	statsMu      sync.Mutex
+	statsStarted = time.Now()
+	statsTotal   uint64
+	statsBlocked uint64
+	statsDomains = map[string]uint64{}
+	statsRecent  = make([]queryStat, 0, statsRecentCap)
+)
+
+func questionName(m *dns.Msg) string {
+	if len(m.Question) == 0 {
+		return ""
+	}
+
+	return strings.TrimSuffix(strings.ToLower(m.Question[0].Name), ".")
+}
+
+func recordQuery(name string, blocked bool) {
+	name = strings.TrimSuffix(strings.ToLower(strings.TrimSpace(name)), ".")
+	if name == "" {
+		return
+	}
+
+	statsMu.Lock()
+	defer statsMu.Unlock()
+
+	statsTotal++
+	if blocked {
+		statsBlocked++
+		statsDomains[name]++
+	}
+
+	statsRecent = append(statsRecent, queryStat{Name: name, Blocked: blocked, Time: time.Now().Format(time.RFC3339)})
+	if len(statsRecent) > statsRecentCap {
+		statsRecent = statsRecent[len(statsRecent)-statsRecentCap:]
+	}
+}
+
+func resetStats() {
+	statsMu.Lock()
+	defer statsMu.Unlock()
+
+	statsStarted = time.Now()
+	statsTotal = 0
+	statsBlocked = 0
+	statsDomains = map[string]uint64{}
+	statsRecent = statsRecent[:0]
+}
+
+// dumpStats writes the counters as JSON. A path that cannot be written is logged, never fatal: statistics are
+// a convenience and must not take DNS down.
+func dumpStats(path string) {
+	if path == "" {
+		return
+	}
+
+	statsMu.Lock()
+	snapshot := statsSnapshot{
+		Started: statsStarted.Format(time.RFC3339),
+		Total:   statsTotal,
+		Blocked: statsBlocked,
+	}
+
+	domains := make([]domainStat, 0, len(statsDomains))
+	for name, count := range statsDomains {
+		domains = append(domains, domainStat{Name: name, Count: count})
+	}
+
+	recent := make([]queryStat, len(statsRecent))
+	copy(recent, statsRecent)
+	statsMu.Unlock()
+
+	sort.Slice(domains, func(i, j int) bool {
+		if domains[i].Count != domains[j].Count {
+			return domains[i].Count > domains[j].Count
+		}
+		return domains[i].Name < domains[j].Name
+	})
+
+	if len(domains) > statsTopDomains {
+		domains = domains[:statsTopDomains]
+	}
+
+	snapshot.Domains = domains
+	snapshot.Recent = recent
+
+	encoded, err := json.Marshal(snapshot)
+	if err != nil {
+		fmt.Printf("[aiodns][stats] marshal: %v\n", err)
+		return
+	}
+
+	// write then rename: a reader (the window refreshes every two seconds) must never see a half written
+	// snapshot, and a rename over the old file is atomic on every platform Go supports
+	temp := path + ".tmp"
+	if err := os.WriteFile(temp, encoded, 0o644); err != nil {
+		fmt.Printf("[aiodns][stats] write: %v\n", err)
+		return
+	}
+
+	if err := os.Rename(temp, path); err != nil {
+		fmt.Printf("[aiodns][stats] rename: %v\n", err)
+		_ = os.Remove(temp)
+	}
 }

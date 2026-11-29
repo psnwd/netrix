@@ -107,6 +107,18 @@ public class Setting
     public bool ServerTCPing { get; set; } = true;
 
     /// <summary>
+    ///     Show the download and upload totals of the status bar separately instead of one combined value.
+    ///     The local port text is hidden then, because both do not fit next to each other.
+    /// </summary>
+    public bool SeparateTrafficCounts { get; set; } = false;
+
+    /// <summary>
+    ///     Add the traffic of the devices on the Wi-Fi hotspot to the used total. Off = the hotspot usage is shown
+    ///     as its own status bar value instead, which also hides the local port text to make room.
+    /// </summary>
+    public bool CombineHotspotTraffic { get; set; } = false;
+
+    /// <summary>
     ///     Start the Windows Wi-Fi hotspot from the tunnel, so connected devices use the proxy
     /// </summary>
     public bool ShareOverHotspot { get; set; } = false;

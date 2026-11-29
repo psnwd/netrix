@@ -81,5 +81,32 @@ namespace Tests
             Assert.IsNotNull(s.Redirector);
             Assert.IsNotNull(s.TUNTAP);
         }
+
+        [TestMethod]
+        public void Setting_SeparateTrafficCounts_DefaultsOffAndRoundTrips()
+        {
+            var o = Netrix.Global.NewCustomJsonSerializerOptions();
+            o.Converters.Add(new ServerConverterWithTypeDiscriminator());
+            o.Converters.Add(new JsonStringEnumConverter());
+
+            // an existing settings.json written before the option existed must keep the old, combined display
+            var old = JsonSerializer.Deserialize<Setting>("{}", o);
+            Assert.IsNotNull(old);
+            Assert.IsFalse(old.SeparateTrafficCounts);
+            Assert.IsFalse(old.CombineHotspotTraffic);
+
+            var on = JsonSerializer.Deserialize<Setting>("{\"SeparateTrafficCounts\":true,\"CombineHotspotTraffic\":true}", o);
+            Assert.IsNotNull(on);
+            Assert.IsTrue(on.SeparateTrafficCounts);
+            Assert.IsTrue(on.CombineHotspotTraffic);
+
+            using var stream = new System.IO.MemoryStream();
+            JsonSerializer.Serialize(stream, new Setting { SeparateTrafficCounts = true, CombineHotspotTraffic = true }, o);
+
+            var roundTripped = JsonSerializer.Deserialize<Setting>(stream.ToArray(), o);
+            Assert.IsNotNull(roundTripped);
+            Assert.IsTrue(roundTripped.SeparateTrafficCounts);
+            Assert.IsTrue(roundTripped.CombineHotspotTraffic);
+        }
     }
 }

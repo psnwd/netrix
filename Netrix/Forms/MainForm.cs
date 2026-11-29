@@ -50,6 +50,7 @@ public partial class MainForm : Form
             (SettingsButton, "Open the settings"));
         Tips.Set("Download speed", DownloadSpeedLabel);
         Tips.Set("Upload speed", UploadSpeedLabel);
+        Tips.Set("Data used by the devices on the Wi-Fi hotspot since you pressed Start", HotspotBandwidthLabel);
         Tips.Set("Data used since you pressed Start", UsedBandwidthLabel);
         Tips.Set("Delay of a web request through the proxy", HttpStatusLabel);
         Tips.Set("NAT type through the proxy: 1 open, 2 restricted, 3 symmetric (hard for games). Click to test again.", NatTypeStatusLabel, NatTypeStatusLightLabel);
@@ -150,20 +151,15 @@ public partial class MainForm : Form
     {
         try
         {
-            UseWaitCursor = true;
-            var results = await Netrix.Services.Diagnostics.RunAsync();
-            UseWaitCursor = false;
-
-            var failed = results.Count(r => !r.Ok);
-            MessageBoxX.Show(Netrix.Services.Diagnostics.Format(results),
-                failed == 0 ? LogLevel.INFO : LogLevel.WARNING,
-                failed == 0 ? "Diagnostics: everything answered" : "Diagnostics: some checks failed");
+            using var form = new DiagnosticsForm();
+            form.ShowDialog(this);
         }
         catch (Exception ex)
         {
-            UseWaitCursor = false;
             MessageBoxX.Show(ex.Message, LogLevel.ERROR);
         }
+
+        await Task.CompletedTask;
     }
 
     private void MainForm_Load(object sender, EventArgs e)
@@ -869,6 +865,15 @@ public partial class MainForm : Form
         if (oldSettings.ProfileCount != Global.Settings.ProfileCount)
             LoadProfiles();
 
+        if (oldSettings.SeparateTrafficCounts != Global.Settings.SeparateTrafficCounts ||
+            oldSettings.CombineHotspotTraffic != Global.Settings.CombineHotspotTraffic)
+        {
+            // the status bar drops the port text, and the used label switches between one and two values
+            RenderHotspotLabel();
+            UpdateUsedBandwidthLabel(LastDownloadBandwidth, LastUploadBandwidth);
+            StatusText();
+        }
+
         Show();
     }
 
@@ -1348,9 +1353,13 @@ public partial class MainForm : Form
         }
 
         text ??= i18N.Translate(StateExtension.GetStatusString(State));
-        if (_state == State.Started)
+
+        // The separate counters and the hotspot value take the room of the port list: hide it, ports in the tooltip
+        var hidePorts = _state == State.Started && (Global.Settings.SeparateTrafficCounts || ShowHotspotSeparately);
+        if (_state == State.Started && !hidePorts)
             text += StatusPortInfoText.Value;
 
+        StatusLabel.ToolTipText = hidePorts ? StatusPortInfoText.Value.Trim().Trim('(', ')') : string.Empty;
         StatusLabel.Text = i18N.Translate("Status", ": ") + text;
     }
 
@@ -1362,12 +1371,26 @@ public partial class MainForm : Form
             return;
         }
 
-        if (IsWaiting())
+        // On the worker thread this call can be queued behind a Stop that already hid the labels
+        if (state ? _state != State.Started : IsWaiting())
             return;
 
         UsedBandwidthLabel.Visible = DownloadSpeedLabel.Visible = state;
         if (!state)
+        {
             UploadSpeedLabel.Visible = false;
+            HotspotBandwidthLabel.Visible = false;
+            _hotspotPresent = false;
+        }
+        else
+        {
+            // a new run starts at zero instead of showing the totals of the previous one for a second
+            _hotspotPresent = false;
+            _hotspotDownload = _hotspotUpload = 0;
+            HotspotBandwidthLabel.Visible = false;
+            UpdateUsedBandwidthLabel(0, 0);
+            DownloadSpeedLabel.Text = $"↓: {Bandwidth.Compute(0)}/s";
+        }
     }
 
     private void UpdateNatTypeStatusLabelText(string? text, string? country = null)
@@ -1648,6 +1671,63 @@ public partial class MainForm : Form
     /// </summary>
     public ulong LastUploadBandwidth;
 
+    /// <summary>
+    ///     Download traffic of the devices on the Wi-Fi hotspot at the last update
+    /// </summary>
+    private ulong _hotspotDownload;
+
+    /// <summary>
+    ///     Upload traffic of the devices on the Wi-Fi hotspot at the last update
+    /// </summary>
+    private ulong _hotspotUpload;
+
+    /// <summary>
+    ///     Whether an access point adapter is up, i.e. the hotspot usage is known
+    /// </summary>
+    private bool _hotspotPresent;
+
+    /// <summary>
+    ///     The hotspot usage needs its own value in the status bar (not combined, and the hotspot is up)
+    /// </summary>
+    private bool ShowHotspotSeparately => _hotspotPresent && !Global.Settings.CombineHotspotTraffic;
+
+    public void OnHotspotBandwidthUpdated(ulong? download, ulong? upload)
+    {
+        if (InvokeRequired)
+        {
+            BeginInvoke(() => OnHotspotBandwidthUpdated(download, upload));
+            return;
+        }
+
+        // a call queued behind a Stop must not bring the value (and the hidden port list) back
+        if (_state != State.Started)
+            return;
+
+        var wasShown = ShowHotspotSeparately;
+
+        _hotspotPresent = download.HasValue && upload.HasValue;
+        _hotspotDownload = download ?? 0;
+        _hotspotUpload = upload ?? 0;
+
+        RenderHotspotLabel();
+        UpdateUsedBandwidthLabel(LastDownloadBandwidth, LastUploadBandwidth);
+
+        // the port list is dropped while the extra value is shown
+        if (wasShown != ShowHotspotSeparately)
+            StatusText();
+    }
+
+    private void RenderHotspotLabel()
+    {
+        var shown = ShowHotspotSeparately;
+        HotspotBandwidthLabel.Visible = shown;
+
+        if (!shown)
+            return;
+
+        HotspotBandwidthLabel.Text = $"{i18N.Translate("Hotspot", ": ")}{Bandwidth.Compute(_hotspotDownload + _hotspotUpload)}";
+    }
+
     public void OnBandwidthUpdated(ulong download, ulong? upload = null)
     {
         if (InvokeRequired)
@@ -1658,7 +1738,7 @@ public partial class MainForm : Form
 
         try
         {
-            UsedBandwidthLabel.Text = $"{i18N.Translate("Used", ": ")}{Bandwidth.Compute(download)}";
+            UpdateUsedBandwidthLabel(download, upload);
             // ETW only sees received bytes, so without an upload value the single label stays "↑↓"
             DownloadSpeedLabel.Text = $"{(upload is null ? "↑↓" : "↓")}: {Bandwidth.Compute(download - LastDownloadBandwidth)}/s";
             if (upload is { } up)
@@ -1675,6 +1755,24 @@ public partial class MainForm : Form
         {
             // ignored
         }
+    }
+
+    /// <summary>
+    ///     "Used: 1 MiB", or "Used: ↓ 1 MiB ↑ 2 MiB" when the totals are shown separately
+    /// </summary>
+    private void UpdateUsedBandwidthLabel(ulong download, ulong? upload)
+    {
+        // while not combined, the status bar shows the hotspot as its own value instead
+        var hotspot = _hotspotPresent && Global.Settings.CombineHotspotTraffic;
+        var hotspotDownload = hotspot ? _hotspotDownload : 0;
+        var hotspotUpload = hotspot ? _hotspotUpload : 0;
+
+        if (Global.Settings.SeparateTrafficCounts && upload is { } up)
+            UsedBandwidthLabel.Text =
+                $"{i18N.Translate("Used", ": ")}↓ {Bandwidth.Compute(download + hotspotDownload)} ↑ {Bandwidth.Compute(up + hotspotUpload)}";
+        else
+            UsedBandwidthLabel.Text =
+                $"{i18N.Translate("Used", ": ")}{Bandwidth.Compute(download + (upload ?? 0) + hotspotDownload + hotspotUpload)}";
     }
 
     #endregion

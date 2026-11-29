@@ -16,6 +16,10 @@ Changes against upstream:
 - The `netifs` git dependency (an unmaintained 2020 Apache-2.0 library) is vendored in `crate/vendor/netifs` (own license file inside), with
   the `readme` key removed and `eui48` without default features (its `rustc-serialize` no longer compiles).
 - Directory is `crate/` because `Other/clean.ps1` deletes any `Other/<tool>/src`.
+- `src/main.rs`: the `Forwarder` and `Redirector` are created monitored (`Traffic` counters) and a task prints
+  `netrix-traffic <download> <upload>` to stdout whenever the values change. `PcapController` parses those lines so
+  the status bar can show the usage of the shared devices; ETW cannot see it, because the proxied connections are
+  loopback. The counters are Ethernet frame sizes, download = frames sent to the device, upload = frames from it.
 
 Checked: 11 upstream unit tests pass; `--help` and `-V` output and the argument errors match the old v0.6.2 release exe, and both stop at the
 same place when no adapter list is available. **Not checked:** capturing and forwarding real traffic (needs Npcap and a game console or second device).

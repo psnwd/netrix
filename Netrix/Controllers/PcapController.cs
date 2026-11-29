@@ -12,9 +12,30 @@ namespace Netrix.Controllers;
 
 public class PcapController : Guard, IModeController
 {
+    /// <summary>
+    ///     Prefix of the traffic lines the helper prints, see <c>Other/pcap2socks/crate/src/main.rs</c>
+    /// </summary>
+    private const string TrafficPrefix = "netrix-traffic ";
+
     private readonly LogForm _form;
     private ShareMode _mode = null!;
     private Socks5Server _server = null!;
+
+    private readonly object _trafficLock = new();
+    private (ulong Download, ulong Upload)? _traffic;
+
+    /// <summary>
+    ///     Bytes forwarded to and from the connected devices, as counted by pcap2socks itself; null until the first
+    ///     report arrives. ETW cannot see this traffic: the connections to the local SOCKS5 server are loopback.
+    /// </summary>
+    public (ulong Download, ulong Upload)? Traffic
+    {
+        get
+        {
+            lock (_trafficLock)
+                return _traffic;
+        }
+    }
 
     public PcapController() : base("pcap2socks.exe", encoding: Encoding.UTF8)
     {
@@ -68,11 +89,40 @@ public class PcapController : Guard, IModeController
 
     protected override void OnReadNewLine(string line)
     {
+        if (TryReadTraffic(line, out var traffic))
+        {
+            lock (_trafficLock)
+                _traffic = traffic;
+
+            return;
+        }
+
         Global.MainForm.BeginInvoke(() =>
         {
             if (!_form.IsDisposed)
                 _form.richTextBox1.AppendText(line + "\n");
         });
+    }
+
+    /// <summary>
+    ///     Read a line like <c>netrix-traffic &lt;download&gt; &lt;upload&gt;</c>
+    /// </summary>
+    internal static bool TryReadTraffic(string line, out (ulong Download, ulong Upload) traffic)
+    {
+        traffic = default;
+
+        if (!line.StartsWith(TrafficPrefix, StringComparison.Ordinal))
+            return false;
+
+        // ReadLine already drops the line break; trimming keeps a direct caller with one from failing the parse
+        var parts = line[TrafficPrefix.Length..]
+            .TrimEnd('\r', '\n')
+            .Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length != 2 || !ulong.TryParse(parts[0], out var download) || !ulong.TryParse(parts[1], out var upload))
+            return false;
+
+        traffic = (download, upload);
+        return true;
     }
 
     protected override void OnStarted()

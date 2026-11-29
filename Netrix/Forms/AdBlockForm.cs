@@ -48,6 +48,22 @@ public partial class AdBlockForm : Form
         Icon = Resources.icon;
         i18N.TranslateForm(this);
 
+        // statistics live next to "open list folder": both are about the list, not about the settings
+        var statsButton = new Button
+        {
+            Name = "StatisticsButton",
+            Text = i18N.Translate("Statistics..."),
+            Location = new Point(156, 680),
+            Size = new Size(130, 28),
+            TabIndex = 9
+        };
+        statsButton.Click += (_, _) =>
+        {
+            using var form = new AdBlockStatsForm();
+            form.ShowDialog(this);
+        };
+        Controls.Add(statsButton);
+
         Tips.Create(this,
             (EnabledCheckBox, "Master switch for the built-in ad blocker."),
             (ProxyScopeCheckBox, "Block ad domains for programs that use Netrix's local SOCKS5 proxy (host:port). Takes effect on the next Start."),
@@ -67,11 +83,14 @@ public partial class AdBlockForm : Form
             (DailyUpdateCheckBox, "Refresh once a day at the time on the right (HH:mm). Overrides the interval."),
             (DailyTimeTextBox, "Refresh once a day at this time, HH:mm."),
             (OpenFolderButton, "Open data\\adblock, where domains.txt and a hosts backup are kept."),
+            (statsButton, "What the DNS service refused: totals, the names refused most often and the last lookups."),
             (SaveButton, "Save, rewrite the hosts file and re-arm the timer."));
 
         LoadSources();
         LoadSettings();
         UpdateStatus();
+
+
     }
 
     private static AdBlockConfig Config => Global.Settings.AdBlock;

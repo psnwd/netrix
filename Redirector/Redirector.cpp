@@ -63,12 +63,37 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD dwReason, LPVOID lpReserved)
 }
 
 extern "C" {
+	__declspec(dllexport) void __cdecl aio_set_logger(RedirectorLogCallback callback)
+	{
+		SetLogCallback(callback);
+	}
+
+	// "false" and "0" mean off; anything else stays on, as the managed side only writes true/false
+	static bool Flag(LPWSTR value)
+	{
+		return _wcsicmp(value, L"false") != 0 && _wcsicmp(value, L"0") != 0;
+	}
+
+	// a number from the managed side, with a fallback for junk and a hard upper bound: dnsPort used to wrap
+	// around when the value did not fit a USHORT
+	static ULONG Number(LPWSTR value, ULONG fallback, ULONG maximum)
+	{
+		wchar_t* end = nullptr;
+		const unsigned long parsed = wcstoul(value, &end, 10);
+		if (end == value || parsed > maximum)
+		{
+			return fallback;
+		}
+
+		return static_cast<ULONG>(parsed);
+	}
+
 	__declspec(dllexport) BOOL __cdecl aio_register(LPWSTR value)
 	{
 		auto status = nf_registerDriver(ws2s(value).c_str());
 		if (status != NF_STATUS_SUCCESS)
 		{
-			printf("[Redirector][aio_register] nf_registerDriver: %d\n", status);
+			LogF("[Redirector][aio_register] nf_registerDriver: %d\n", status);
 			return FALSE;
 		}
 
@@ -80,7 +105,7 @@ extern "C" {
 		auto status = nf_unRegisterDriver(ws2s(value).c_str());
 		if (status != NF_STATUS_SUCCESS)
 		{
-			printf("[Redirector][aio_unregister] nf_unRegisterDriver: %d\n", status);
+			LogF("[Redirector][aio_unregister] nf_unRegisterDriver: %d\n", status);
 			return FALSE;
 		}
 
@@ -92,40 +117,40 @@ extern "C" {
 		switch (name)
 		{
 		case AIO_FILTERLOOPBACK:
-			filterLoopback = (wstring(value).find(L"false") == string::npos);
+			filterLoopback = Flag(value);
 			break;
 		case AIO_FILTERINTRANET:
-			filterIntranet = (wstring(value).find(L"false") == string::npos);
+			filterIntranet = Flag(value);
 			break;
 		case AIO_FILTERPARENT:
-			filterParent = (wstring(value).find(L"false") == string::npos);
+			filterParent = Flag(value);
 			break;
 		case AIO_FILTERICMP:
-			filterICMP = (wstring(value).find(L"false") == string::npos);
+			filterICMP = Flag(value);
 			break;
 		case AIO_FILTERTCP:
-			filterTCP = (wstring(value).find(L"false") == string::npos);
+			filterTCP = Flag(value);
 			break;
 		case AIO_FILTERUDP:
-			filterUDP = (wstring(value).find(L"false") == string::npos);
+			filterUDP = Flag(value);
 			break;
 		case AIO_FILTERDNS:
-			filterDNS = (wstring(value).find(L"false") == string::npos);
+			filterDNS = Flag(value);
 			break;
 		case AIO_ICMPING:
-			icmping = atoi(ws2s(value).c_str());
+			icmping = Number(value, 10, 60000);
 			break;
 		case AIO_DNSONLY:
-			dnsOnly = (wstring(value).find(L"false") == string::npos);
+			dnsOnly = Flag(value);
 			break;
 		case AIO_DNSPROX:
-			dnsProx = (wstring(value).find(L"false") == string::npos);
+			dnsProx = Flag(value);
 			break;
 		case AIO_DNSHOST:
 			dnsHost = ws2s(value);
 			break;
 		case AIO_DNSPORT:
-			dnsPort = static_cast<USHORT>(atoi(ws2s(value).c_str()));
+			dnsPort = static_cast<USHORT>(Number(value, 53, 65535));
 			break;
 		case AIO_TGTHOST:
 			tgtHost = wstring(value);
@@ -177,20 +202,20 @@ extern "C" {
 		WSADATA data;
 		if (WSAStartup(MAKEWORD(2, 2), &data) != NO_ERROR)
 		{
-			puts("[Redirector][aio_init] WSAStartup != NO_ERROR");
+			LogLine("[Redirector][aio_init] WSAStartup != NO_ERROR");
 			return FALSE;
 		}
 
 		nf_adjustProcessPriviledges();
 		if (!eh_init())
 		{
-			puts("[Redirector][aio_init] !eh_init");
+			LogLine("[Redirector][aio_init] !eh_init");
 			return FALSE;
 		}
 
 		if (nf_init("netfilter2", &EventHandler) != NF_STATUS_SUCCESS)
 		{
-			puts("[Redirector][aio_init] nf_init != NF_STATUS_SUCCESS");
+			LogLine("[Redirector][aio_init] nf_init != NF_STATUS_SUCCESS");
 			return FALSE;
 		}
 
@@ -241,7 +266,7 @@ extern "C" {
 			/* 172.16.0.0/12 */
 			memset(&rule, 0, sizeof(NF_RULE));
 			rule.ip_family = AF_INET;
-			inet_pton(AF_INET, "100.64.0.0", rule.remoteIpAddress);
+			inet_pton(AF_INET, "172.16.0.0", rule.remoteIpAddress);
 			inet_pton(AF_INET, "255.240.0.0", rule.remoteIpAddressMask);
 			rule.filteringFlag = NF_ALLOW;
 			nf_addRule(&rule, FALSE);

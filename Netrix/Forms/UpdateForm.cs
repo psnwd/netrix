@@ -1,5 +1,3 @@
-using System.Text;
-using System.Text.RegularExpressions;
 using Netrix.Properties;
 using Netrix.Utils;
 using Netrix.Controllers;
@@ -96,69 +94,10 @@ public class UpdateForm : Form
     private static string ReleasesUrl => $"https://github.com/{UpdateChecker.Owner}/{UpdateChecker.Repo}/releases";
 
     /// <summary>
-    ///     Render the markdown of a release section as readable text: headings bold, no markers, bullets with
-    ///     a dot. Anything unrecognised is shown as written rather than dropped.
+    ///     Render the release notes: headings, bullets, quotes, code and links, not raw markers
     /// </summary>
     private void Fill(string markdown)
     {
-        _notes.Clear();
-
-        foreach (var raw in markdown.Replace("\r\n", "\n").Split('\n'))
-        {
-            var line = raw.TrimEnd();
-            if (line.Length == 0)
-            {
-                _notes.AppendText(Environment.NewLine);
-                continue;
-            }
-
-            var heading = Regex.Match(line, @"^(#{1,6})\s*(.*)$");
-            if (heading.Success)
-            {
-                Append(heading.Groups[2].Value, bold: true, colour: heading.Groups[1].Length <= 2
-                    ? SystemColors.ControlText
-                    : SystemColors.Highlight, size: heading.Groups[1].Length <= 2 ? 10.5f : 9.5f);
-                continue;
-            }
-
-            var bullet = Regex.Match(line, @"^\s*[-*]\s+(.*)$");
-            if (bullet.Success)
-            {
-                _notes.AppendText("  ");
-                Append("• ", bold: false, colour: SystemColors.GrayText);
-                Append(Inline(bullet.Groups[1].Value), bold: false, colour: SystemColors.ControlText);
-                continue;
-            }
-
-            Append(Inline(line), bold: false, colour: SystemColors.ControlText);
-        }
-    }
-
-    private void Append(string text, bool bold, Color colour, float size = 9f)
-    {
-        _notes.SelectionStart = _notes.TextLength;
-        _notes.SelectionLength = 0;
-        _notes.SelectionFont = new Font("Segoe UI", size, bold ? FontStyle.Bold : FontStyle.Regular);
-        _notes.SelectionColor = colour;
-        _notes.AppendText(text + Environment.NewLine);
-    }
-
-    /// <summary>
-    ///     Strip the inline markers a release section uses, but keep the words
-    /// </summary>
-    internal static string Inline(string text)
-    {
-        var builder = new StringBuilder(text);
-
-        builder.Replace("**", string.Empty);
-        builder.Replace("__", string.Empty);
-        builder.Replace("`", string.Empty);
-        builder.Replace("| :- | :- |", string.Empty);
-
-        // [text](url) -> text (url); the link is still useful in a plain box
-        var result = Regex.Replace(builder.ToString(), @"\[([^\]]+)\]\(([^)]+)\)", "$1 ($2)");
-
-        // a stray leading marker left by a list format we do not know
-        return result.TrimStart('#', '>', ' ');
+        MarkdownRenderer.Render(_notes, markdown);
     }
 }

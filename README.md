@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-2.1.2-2f81f7" />
+  <img alt="Version" src="https://img.shields.io/badge/version-2.1.3-2f81f7" />
   <img alt="Platform" src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011%20x64-0078d4" />
   <img alt=".NET" src="https://img.shields.io/badge/.NET-10-512bd4" />
   <img alt="License" src="https://img.shields.io/badge/license-GPLv3-green" />
@@ -65,7 +65,7 @@
 
 ### Everything else
 - **NAT type test** in the status bar (1 open, 2 restricted, 3 symmetric) using a STUN server you choose
-- **Speed and usage** in the status bar: download and upload shown separately in TUN mode
+- **Speed and usage** in the status bar: download and upload shown separately, the used total split into ↓/↑ in Settings > Others, and the devices on a shared Wi-Fi hotspot counted as their own `Hotspot` value (or combined in Settings > WinTUN). Share mode counts the devices it forwards
 - **Quick-start profiles**: save a server and a mode under a name, then start with one click. Click to use, Ctrl+Click to save, Shift+Click to delete
 - **Local DNS** (AioDNS) with a response cache, DNS-over-TLS (`tls://host:853`), and a fallback to the physical adapter's resolver when the tunnel cannot carry traffic — or a *Strict* mode that refuses it
 - **Built-in ad blocker** (Options > Ad Blocker): public and custom lists applied through Netrix DNS, the local proxy or the Windows hosts file, with scheduled updates and a never-block list — see [Ad blocking](#ad-blocking)
@@ -183,6 +183,16 @@ Toolchain details are in [.docs/CLAUDE.md](.docs/CLAUDE.md). Release signing is 
 What changed in each version: [CHANGELOG.md](CHANGELOG.md).
 
 Open an [issue](https://github.com/psnwd/netrix/issues) and attach the log from the `logging` folder.
+
+## Star history
+
+<a href="https://www.star-history.com/?repos=psnwd%2Fnetrix&type=date&legend=top-left">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=psnwd/netrix&type=date&theme=dark&legend=top-left" />
+    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=psnwd/netrix&type=date&legend=top-left" />
+    <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=psnwd/netrix&type=date&legend=top-left" />
+  </picture>
+</a>
 
 ## Credits
 

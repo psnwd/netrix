@@ -1,9 +1,13 @@
 package main
 
 import (
+	"encoding/json"
 	"net"
 	"os"
 	"path/filepath"
+	"strconv"
+	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -236,5 +240,203 @@ func TestReloadWithoutPathClearsTheList(t *testing.T) {
 
 	if isBlocked("ads.example.com.") {
 		t.Fatal("nothing may be blocked once the list is gone")
+	}
+}
+
+func TestStatsCountBlockedQueriesAndDump(t *testing.T) {
+	resetStats()
+
+	recordQuery("ads.example.com.", true)
+	recordQuery("ads.example.com.", true)
+	recordQuery("ok.example.com.", false)
+
+	path := filepath.Join(t.TempDir(), "stats.json")
+	dumpStats(path)
+
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var snapshot statsSnapshot
+	if err := json.Unmarshal(data, &snapshot); err != nil {
+		t.Fatal(err)
+	}
+
+	if snapshot.Total != 3 || snapshot.Blocked != 2 {
+		t.Fatalf("total/blocked = %d/%d, want 3/2", snapshot.Total, snapshot.Blocked)
+	}
+
+	if len(snapshot.Domains) != 1 || snapshot.Domains[0].Name != "ads.example.com" || snapshot.Domains[0].Count != 2 {
+		t.Fatalf("domains = %+v, want ads.example.com x2", snapshot.Domains)
+	}
+
+	if len(snapshot.Recent) != 3 {
+		t.Fatalf("recent = %d entries, want 3", len(snapshot.Recent))
+	}
+
+	// the newest entry is last, and dot suffixes are trimmed for the window
+	if snapshot.Recent[2].Name != "ok.example.com" || snapshot.Recent[2].Blocked {
+		t.Fatalf("recent[2] = %+v", snapshot.Recent[2])
+	}
+}
+
+func TestStatsIgnoresAnEmptyQuestion(t *testing.T) {
+	resetStats()
+
+	recordQuery(questionName(new(dns.Msg)), true)
+	recordQuery("", true)
+	recordQuery("   ", true)
+
+	path := filepath.Join(t.TempDir(), "stats.json")
+	dumpStats(path)
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var snapshot statsSnapshot
+	if err := json.Unmarshal(data, &snapshot); err != nil {
+		t.Fatal(err)
+	}
+
+	if snapshot.Total != 0 || len(snapshot.Domains) != 0 {
+		t.Fatalf("got total %d, %d domains; want nothing recorded", snapshot.Total, len(snapshot.Domains))
+	}
+}
+
+func TestStatsKeepsTheHundredMostFrequentDomains(t *testing.T) {
+	resetStats()
+
+	// 150 names, the later ones more frequent, so the sort has to do the work
+	for i := 0; i < 150; i++ {
+		for n := 0; n <= i; n++ {
+			recordQuery(strings.ToLower(string(rune('a'+i%26))) + strconv.Itoa(i) + ".example.", true)
+		}
+	}
+
+	path := filepath.Join(t.TempDir(), "stats.json")
+	dumpStats(path)
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var snapshot statsSnapshot
+	if err := json.Unmarshal(data, &snapshot); err != nil {
+		t.Fatal(err)
+	}
+
+	if len(snapshot.Domains) != statsTopDomains {
+		t.Fatalf("domains = %d, want the cap %d", len(snapshot.Domains), statsTopDomains)
+	}
+
+	for i := 1; i < len(snapshot.Domains); i++ {
+		if snapshot.Domains[i-1].Count < snapshot.Domains[i].Count {
+			t.Fatalf("not sorted at %d: %d before %d", i, snapshot.Domains[i-1].Count, snapshot.Domains[i].Count)
+		}
+	}
+
+	// the most frequent name is the last one recorded (count 150)
+	if snapshot.Domains[0].Count != 150 {
+		t.Fatalf("top count = %d, want 150", snapshot.Domains[0].Count)
+	}
+}
+
+func TestStatsRecentRingKeepsTheNewest(t *testing.T) {
+	resetStats()
+
+	for i := 0; i < statsRecentCap+25; i++ {
+		recordQuery("q"+strconv.Itoa(i)+".example.", false)
+	}
+
+	path := filepath.Join(t.TempDir(), "stats.json")
+	dumpStats(path)
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var snapshot statsSnapshot
+	if err := json.Unmarshal(data, &snapshot); err != nil {
+		t.Fatal(err)
+	}
+
+	if len(snapshot.Recent) != statsRecentCap {
+		t.Fatalf("recent = %d, want %d", len(snapshot.Recent), statsRecentCap)
+	}
+
+	if snapshot.Recent[0].Name != "q25.example" {
+		t.Fatalf("oldest kept = %q, want q25.example", snapshot.Recent[0].Name)
+	}
+}
+
+func TestStatsResetClearsEverything(t *testing.T) {
+	recordQuery("ads.example.com.", true)
+	resetStats()
+
+	path := filepath.Join(t.TempDir(), "stats.json")
+	dumpStats(path)
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var snapshot statsSnapshot
+	if err := json.Unmarshal(data, &snapshot); err != nil {
+		t.Fatal(err)
+	}
+
+	if snapshot.Total != 0 || snapshot.Blocked != 0 || len(snapshot.Recent) != 0 || len(snapshot.Domains) != 0 {
+		t.Fatalf("after reset: %+v", snapshot)
+	}
+}
+
+func TestStatsDumpToAnUnwritablePathDoesNotPanic(t *testing.T) {
+	resetStats()
+	recordQuery("ads.example.com.", true)
+
+	// no directory, no permission needed: this must only print, never take DNS down
+	dumpStats(filepath.Join(t.TempDir(), "missing", "deeper", "stats.json"))
+}
+
+func TestStatsSurvivesConcurrentQueriesAndDumps(t *testing.T) {
+	resetStats()
+
+	var wg sync.WaitGroup
+	for worker := 0; worker < 8; worker++ {
+		wg.Add(1)
+		go func(id int) {
+			defer wg.Done()
+			for i := 0; i < 200; i++ {
+				recordQuery("d"+strconv.Itoa(i%17)+".example.", i%2 == 0)
+			}
+		}(worker)
+	}
+
+	path := filepath.Join(t.TempDir(), "stats.json")
+	for i := 0; i < 20; i++ {
+		dumpStats(path)
+	}
+
+	wg.Wait()
+	dumpStats(path)
+
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var snapshot statsSnapshot
+	if err := json.Unmarshal(data, &snapshot); err != nil {
+		t.Fatal(err)
+	}
+
+	if snapshot.Total != 8*200 {
+		t.Fatalf("total = %d, want %d", snapshot.Total, 8*200)
+	}
+
+	if snapshot.Blocked != 8*100 {
+		t.Fatalf("blocked = %d, want %d", snapshot.Blocked, 8*100)
 	}
 }

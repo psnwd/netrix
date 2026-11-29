@@ -101,6 +101,71 @@ namespace Tests
             }
         }
 
+        // ---- Share mode: pcap2socks reports its own counters (ETW cannot see loopback traffic) ----
+
+        [TestMethod]
+        public void Pcap_TrafficLine_IsParsed()
+        {
+            Assert.IsTrue(PcapController.TryReadTraffic("netrix-traffic 123 456", out var traffic));
+            Assert.AreEqual(123UL, traffic.Download);
+            Assert.AreEqual(456UL, traffic.Upload);
+        }
+
+        [TestMethod]
+        public void Pcap_TrafficLine_ToleratesWhitespaceAndLineBreaks()
+        {
+            Assert.IsTrue(PcapController.TryReadTraffic("netrix-traffic   123\t456 \r\n", out var traffic));
+            Assert.AreEqual(123UL, traffic.Download);
+            Assert.AreEqual(456UL, traffic.Upload);
+        }
+
+        [TestMethod]
+        public void Pcap_TrafficLine_HandlesExtremes()
+        {
+            Assert.IsTrue(PcapController.TryReadTraffic($"netrix-traffic 0 {ulong.MaxValue}", out var traffic));
+            Assert.AreEqual(0UL, traffic.Download);
+            Assert.AreEqual(ulong.MaxValue, traffic.Upload);
+
+            // one past ulong.MaxValue must be rejected, not overflow or throw
+            Assert.IsFalse(PcapController.TryReadTraffic("netrix-traffic 18446744073709551616 0", out _));
+        }
+
+        [TestMethod]
+        public void Pcap_OtherLines_AreNotTraffic()
+        {
+            Assert.IsFalse(PcapController.TryReadTraffic("Proxy 172.24.1.1 to 127.0.0.1:2801", out _));
+            Assert.IsFalse(PcapController.TryReadTraffic("netrix-traffic 1", out _));
+            Assert.IsFalse(PcapController.TryReadTraffic("netrix-traffic a b", out _));
+            Assert.IsFalse(PcapController.TryReadTraffic("netrix-traffic 1 2 3", out _));
+            Assert.IsFalse(PcapController.TryReadTraffic("netrix-traffic", out _));
+            Assert.IsFalse(PcapController.TryReadTraffic("netrix-traffic ", out _));
+            Assert.IsFalse(PcapController.TryReadTraffic("Netrix-traffic 1 2", out _));
+            Assert.IsFalse(PcapController.TryReadTraffic("", out _));
+        }
+
+        [TestMethod]
+        public void Pcap_TrafficParser_NeverThrows()
+        {
+            const string alphabet = "0123456789 \t\r\n-+netrix-trafficxyz\u00e9";
+            var random = new Random(2024);
+
+            for (var i = 0; i < 2000; i++)
+            {
+                var line = new char[random.Next(0, 60)];
+                for (var c = 0; c < line.Length; c++)
+                    line[c] = alphabet[random.Next(alphabet.Length)];
+
+                try
+                {
+                    PcapController.TryReadTraffic(new string(line), out _);
+                }
+                catch (Exception e)
+                {
+                    Assert.Fail($"{e.GetType().Name} on \"{new string(line)}\"");
+                }
+            }
+        }
+
         [TestMethod]
         public async Task Guard_ExitBeforeStartedKeyword_FailsFast()
         {

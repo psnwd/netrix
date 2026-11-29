@@ -116,7 +116,11 @@ public class HelpForm : Form
             "- UnsupportedServer|the STUN server cannot do the test. Pick another in Settings.",
             "Click the NAT label to test again.",
             "# Speed",
-            "- TUN mode shows download and upload separately."
+            "- TUN mode shows download and upload separately.",
+            "- Share mode counts what pcap2socks forwarded, so devices on a shared hotspot are included.",
+            "- With Share over Wi-Fi hotspot, the traffic of the devices that joined is shown as its own Hotspot value.",
+            "- Settings > WinTUN > Combine hotspot usage in the total|adds the hotspot value to Used instead of showing it separately.",
+            "- Settings > Others > Show download and upload separately|also splits the used total into ↓ and ↑. The local port text is hidden while an extra value is shown; hover the status text to see the ports."
         }),
         ("Files", new[]
         {

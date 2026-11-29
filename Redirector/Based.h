@@ -22,6 +22,7 @@
 #include <Windows.h>
 
 #include <nfapi.h>
+#include "Log.h"
 
 using namespace std;
 

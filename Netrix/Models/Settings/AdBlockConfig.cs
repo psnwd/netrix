@@ -115,6 +115,14 @@ public class AdBlockConfig
             },
             new()
             {
+                // a device that uses its own DNS-over-HTTPS resolver never asks Netrix, so its tracking
+                // bypasses every list; refusing the well-known DoH endpoints pushes it back onto this resolver
+                Name = "hagezi DoH (stops DoH bypass)",
+                Url = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/doh-onlydomains.txt",
+                Enabled = false
+            },
+            new()
+            {
                 Name = "1Hosts Lite",
                 Url = "https://raw.githubusercontent.com/1Hosts/Lite/master/hosts.txt",
                 Enabled = false

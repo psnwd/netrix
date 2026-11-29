@@ -12,7 +12,7 @@ SOCKET SocksHelper::Connect()
 	auto client = socket(AF_INET6, SOCK_STREAM, IPPROTO_TCP);
 	if (client == INVALID_SOCKET)
 	{
-		printf("[Redirector][SocksHelper::Connect] Create socket failed: %d\n", WSAGetLastError());
+		LogF("[Redirector][SocksHelper::Connect] Create socket failed: %d\n", WSAGetLastError());
 		return INVALID_SOCKET;
 	}
 
@@ -20,7 +20,7 @@ SOCKET SocksHelper::Connect()
 		int v6only = 0;
 		if (setsockopt(client, IPPROTO_IPV6, IPV6_V6ONLY, (char*)&v6only, sizeof(v6only)) == SOCKET_ERROR)
 		{
-			printf("[Redirector][SocksHelper::Connect] Set socket option failed: %d\n", WSAGetLastError());
+			LogF("[Redirector][SocksHelper::Connect] Set socket option failed: %d\n", WSAGetLastError());
 
 			closesocket(client);
 			return INVALID_SOCKET;
@@ -32,7 +32,7 @@ SOCKET SocksHelper::Connect()
 
 	if (!WSAConnectByNameW(client, (LPWSTR)tgtHost.c_str(), (LPWSTR)tgtPort.c_str(), NULL, NULL, NULL, NULL, &timeout, NULL))
 	{
-		printf("[Redirector][SocksHelper::Connect] Connect to remote server failed: %d\n", WSAGetLastError());
+		LogF("[Redirector][SocksHelper::Connect] Connect to remote server failed: %d\n", WSAGetLastError());
 
 		closesocket(client);
 		return INVALID_SOCKET;
@@ -60,25 +60,33 @@ bool SocksHelper::Handshake(SOCKET client)
 	buffer[3] = 0x02;
 	if (send(client, buffer, 4, 0) != 4)
 	{
-		printf("[Redirector][SocksHelper::Handshake] Send client hello failed: %d\n", WSAGetLastError());
+		LogF("[Redirector][SocksHelper::Handshake] Send client hello failed: %d\n", WSAGetLastError());
 		return false;
 	}
 
 	/* Server Choice */
 	if (recv(client, buffer, 2, 0) != 2)
 	{
-		printf("[Redirector][SocksHelper::Handshake] Receive server choice failed: %d\n", WSAGetLastError());
+		LogF("[Redirector][SocksHelper::Handshake] Receive server choice failed: %d\n", WSAGetLastError());
 		return false;
 	}
 
 	/* Authentication */
 	if (buffer[1] == 0x02)
 	{
+		// SOCKS5 carries each field in one length byte. A longer value used to be sent truncated, so the
+		// server answered "wrong password" for a password that was actually correct.
+		if (tgtUsername.length() > 255 || tgtPassword.length() > 255)
+		{
+			LogF("[Redirector][SocksHelper::Handshake] Username or password is longer than 255 bytes\n");
+			return false;
+		}
+
 		memset(buffer, 0, sizeof(buffer));
 		buffer[0] = 0x01;
 
-		BYTE ulength = tgtUsername.length() & 0xff;
-		BYTE plength = tgtPassword.length() & 0xff;
+		BYTE ulength = static_cast<BYTE>(tgtUsername.length());
+		BYTE plength = static_cast<BYTE>(tgtPassword.length());
 
 		/* Username */
 		buffer[1] = 0x00;
@@ -99,20 +107,20 @@ bool SocksHelper::Handshake(SOCKET client)
 		auto length = 1 + 1 + ulength + 1 + plength;
 		if (send(client, buffer, length, 0) != length)
 		{
-			printf("[Redirector][SocksHelper::Handshake] Send authentication request failed: %d\n", WSAGetLastError());
+			LogF("[Redirector][SocksHelper::Handshake] Send authentication request failed: %d\n", WSAGetLastError());
 			return false;
 		}
 
 		/* Server Response */
 		if (recv(client, buffer, 2, 0) != 2)
 		{
-			printf("[Redirector][SocksHelper::Handshake] Receive server response failed: %d\n", WSAGetLastError());
+			LogF("[Redirector][SocksHelper::Handshake] Receive server response failed: %d\n", WSAGetLastError());
 			return false;
 		}
 
 		if (buffer[1] != 0x00)
 		{
-			puts("[Redirector][SocksHelper::Handshake] Authentication failed");
+			LogLine("[Redirector][SocksHelper::Handshake] Authentication failed");
 			return false;
 		}
 	}
@@ -129,7 +137,7 @@ bool SocksHelper::SplitAddr(SOCKET client, PSOCKADDR_IN6 addr)
 	char addrType;
 	if (recv(client, (char*)&addrType, 1, 0) != 1)
 	{
-		printf("[Redirector][SocksHelper::SplitAddr] Read address type failed: %d\n", WSAGetLastError());
+		LogF("[Redirector][SocksHelper::SplitAddr] Read address type failed: %d\n", WSAGetLastError());
 		return false;
 	}
 
@@ -140,13 +148,13 @@ bool SocksHelper::SplitAddr(SOCKET client, PSOCKADDR_IN6 addr)
 
 		if (recv(client, (char*)&ipv4->sin_addr, 4, 0) != 4)
 		{
-			printf("[Redirector][SocksHelper::SplitAddr] Read IPv4 address failed: %d\n", WSAGetLastError());
+			LogF("[Redirector][SocksHelper::SplitAddr] Read IPv4 address failed: %d\n", WSAGetLastError());
 			return false;
 		}
 
 		if (recv(client, (char*)&ipv4->sin_port, 2, 0) != 2)
 		{
-			printf("[Redirector][SocksHelper::SplitAddr] Read IPv4 port failed: %d\n", WSAGetLastError());
+			LogF("[Redirector][SocksHelper::SplitAddr] Read IPv4 port failed: %d\n", WSAGetLastError());
 			return false;
 		}
 	}
@@ -156,19 +164,19 @@ bool SocksHelper::SplitAddr(SOCKET client, PSOCKADDR_IN6 addr)
 
 		if (recv(client, (char*)&addr->sin6_addr, 16, 0) != 16)
 		{
-			printf("[Redirector][SocksHelper::SplitAddr] Read IPv6 address failed: %d\n", WSAGetLastError());
+			LogF("[Redirector][SocksHelper::SplitAddr] Read IPv6 address failed: %d\n", WSAGetLastError());
 			return false;
 		}
 
 		if (recv(client, (char*)&addr->sin6_port, 2, 0) != 2)
 		{
-			printf("[Redirector][SocksHelper::SplitAddr] Read IPv6 port failed: %d\n", WSAGetLastError());
+			LogF("[Redirector][SocksHelper::SplitAddr] Read IPv6 port failed: %d\n", WSAGetLastError());
 			return false;
 		}
 	}
 	else
 	{
-		printf("[Redirector][SocksHelper::SplitAddr] Unsupported address family: %d\n", addrType);
+		LogF("[Redirector][SocksHelper::SplitAddr] Unsupported address family: %d\n", addrType);
 		return false;
 	}
 
@@ -209,7 +217,7 @@ bool SocksHelper::TCP::Connect(PSOCKADDR_IN6 target)
 
 		if (send(this->tcpSocket, buffer, 10, 0) != 10)
 		{
-			printf("[Redirector][SocksHelper::TCP::Connect] Send connect request failed: %d\n", WSAGetLastError());
+			LogF("[Redirector][SocksHelper::TCP::Connect] Send connect request failed: %d\n", WSAGetLastError());
 			return false;
 		}
 	}
@@ -227,7 +235,7 @@ bool SocksHelper::TCP::Connect(PSOCKADDR_IN6 target)
 
 		if (send(this->tcpSocket, buffer, sizeof(buffer), 0) != sizeof(buffer))
 		{
-			printf("[Redirector][SocksHelper::TCP::Connect] Send connect request failed: %d\n", WSAGetLastError());
+			LogF("[Redirector][SocksHelper::TCP::Connect] Send connect request failed: %d\n", WSAGetLastError());
 			return false;
 		}
 	}
@@ -236,7 +244,7 @@ bool SocksHelper::TCP::Connect(PSOCKADDR_IN6 target)
 	char buffer[3];
 	if (recv(this->tcpSocket, buffer, 3, 0) != 3)
 	{
-		printf("[Redirector][SocksHelper::TCP::Connect] Receive server response failed: %d\n", WSAGetLastError());
+		LogF("[Redirector][SocksHelper::TCP::Connect] Receive server response failed: %d\n", WSAGetLastError());
 		return false;
 	}
 
@@ -313,19 +321,19 @@ bool SocksHelper::UDP::Associate()
 
 	if (send(this->tcpSocket, buffer, 10, 0) != 10)
 	{
-		printf("[Redirector][SocksHelper::UDP::Associate] Send udp associate request failed: %d\n", WSAGetLastError());
+		LogF("[Redirector][SocksHelper::UDP::Associate] Send udp associate request failed: %d\n", WSAGetLastError());
 		return false;
 	}
 
 	if (recv(this->tcpSocket, buffer, 3, 0) != 3)
 	{
-		printf("[Redirector][SocksHelper::UDP::Associate] Receive udp associate response failed: %d\n", WSAGetLastError());
+		LogF("[Redirector][SocksHelper::UDP::Associate] Receive udp associate response failed: %d\n", WSAGetLastError());
 		return false;
 	}
 
 	if (buffer[1] != 0x00)
 	{
-		printf("[Redirector][SocksHelper::UDP::Associate] UDP associate failed: %d\n", buffer[1]);
+		LogF("[Redirector][SocksHelper::UDP::Associate] UDP associate failed: %d\n", buffer[1]);
 		return false;
 	}
 
@@ -339,7 +347,7 @@ bool SocksHelper::UDP::CreateUDP()
 		this->udpSocket = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
 		if (this->udpSocket == INVALID_SOCKET)
 		{
-			printf("[Redirector][SocksHelper::UDP::CreateUDP] Create IPv4 socket failed: %d\n", WSAGetLastError());
+			LogF("[Redirector][SocksHelper::UDP::CreateUDP] Create IPv4 socket failed: %d\n", WSAGetLastError());
 			return false;
 		}
 
@@ -349,7 +357,7 @@ bool SocksHelper::UDP::CreateUDP()
 
 		if (bind(this->udpSocket, (PSOCKADDR)&bindaddr, sizeof(SOCKADDR_IN)) == SOCKET_ERROR)
 		{
-			printf("[Redirector][SocksHelper::UDP::CreateUDP] Listen IPv4 socket failed: %d\n", WSAGetLastError());
+			LogF("[Redirector][SocksHelper::UDP::CreateUDP] Listen IPv4 socket failed: %d\n", WSAGetLastError());
 			return false;
 		}
 	}
@@ -358,7 +366,7 @@ bool SocksHelper::UDP::CreateUDP()
 		this->udpSocket = socket(AF_INET6, SOCK_DGRAM, IPPROTO_UDP);
 		if (this->udpSocket == INVALID_SOCKET)
 		{
-			printf("[Redirector][SocksHelper::UDP::CreateUDP] Create IPv6 socket failed: %d\n", WSAGetLastError());
+			LogF("[Redirector][SocksHelper::UDP::CreateUDP] Create IPv6 socket failed: %d\n", WSAGetLastError());
 			return false;
 		}
 
@@ -368,7 +376,7 @@ bool SocksHelper::UDP::CreateUDP()
 
 		if (bind(this->udpSocket, (PSOCKADDR)&bindaddr, sizeof(SOCKADDR_IN6)) == SOCKET_ERROR)
 		{
-			printf("[Redirector][SocksHelper::UDP::CreateUDP] Listen IPv6 socket failed: %d\n", WSAGetLastError());
+			LogF("[Redirector][SocksHelper::UDP::CreateUDP] Listen IPv6 socket failed: %d\n", WSAGetLastError());
 			return false;
 		}
 	}
@@ -408,7 +416,7 @@ int SocksHelper::UDP::Send(PSOCKADDR_IN6 target, const char* buffer, int length)
 	{
 		delete[] data;
 
-		printf("[Redirector][SocksHelper::UDP::Send] Send packet failed: %d\n", WSAGetLastError());
+		LogF("[Redirector][SocksHelper::UDP::Send] Send packet failed: %d\n", WSAGetLastError());
 		return SOCKET_ERROR;
 	}
 

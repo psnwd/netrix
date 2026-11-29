@@ -103,6 +103,45 @@ public static class AdBlockService
     }
 
     /// <summary>
+    ///     Counters of the running DNS service: lookups answered, lookups refused, the names refused most often
+    ///     and the most recent queries. Empty when the service never ran in this process.
+    /// </summary>
+    public static async Task<DnsStats?> ReadDnsStatsAsync()
+    {
+        try
+        {
+            var path = Path.Combine(DataDirectory, "dns-stats.json");
+            Directory.CreateDirectory(DataDirectory);
+
+            if (!AioDNS.Dial(AioDNS.NameList.TYPE_STATS, path))
+                return null;
+
+            // the write is synchronous inside the service, so the file is complete when Dial returns
+            return File.Exists(path) ? DnsStats.Parse(await File.ReadAllTextAsync(path)) : null;
+        }
+        catch (Exception e)
+        {
+            Log.Warning(e, "Reading the DNS statistics failed");
+            return null;
+        }
+    }
+
+    /// <summary>
+    ///     Start the counters again
+    /// </summary>
+    public static void ResetDnsStats()
+    {
+        try
+        {
+            AioDNS.Dial(AioDNS.NameList.TYPE_STATS_RESET, string.Empty);
+        }
+        catch (Exception e)
+        {
+            Log.Warning(e, "Resetting the DNS statistics failed");
+        }
+    }
+
+    /// <summary>
     ///     Next automatic refresh in local time, <c>null</c> when auto update is off
     /// </summary>
     public static DateTime? NextUpdateLocal()

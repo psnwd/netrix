@@ -6,9 +6,12 @@ use std::fmt::Display;
 use std::io::{self, Write};
 use std::net::{AddrParseError, IpAddr, Ipv4Addr, SocketAddrV4};
 use std::str::FromStr;
+use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 use structopt::StructOpt;
 
+use pcap2socks::stat::Traffic;
 use pcap2socks::{self as lib, Forwarder, ProxyConfig, Redirector};
 
 #[tokio::main]
@@ -106,7 +109,18 @@ async fn main() {
             return;
         }
     };
-    let forwarder = Forwarder::new(tx, mtu, inter.hardware_addr(), inter.ip_addr().unwrap());
+
+    // Traffic counters: to the device is the download, from it is the upload
+    let download = Traffic::new();
+    let upload = Traffic::new();
+
+    let forwarder = Forwarder::new_monitored(
+        tx,
+        mtu,
+        inter.hardware_addr(),
+        inter.ip_addr().unwrap(),
+        Some(download.clone()),
+    );
     let auth = match flags.username {
         Some(ref username) => Some((username.clone(), flags.password.unwrap())),
         None => None,
@@ -122,12 +136,34 @@ async fn main() {
             flags.force_associate_bind_addr,
             auth,
         ),
-        None,
+        Some(upload.clone()),
     );
     match flags.username {
         Some(username) => info!("Proxy {} to {}@{}", src, username, flags.dst),
         None => info!("Proxy {} to {}", src, flags.dst),
     }
+
+    // Monitor: report the counters while they change, so a front-end can show the usage of the shared devices
+    let download_size = download.size();
+    let upload_size = upload.size();
+    tokio::spawn(async move {
+        let mut last = None;
+        loop {
+            tokio::time::sleep(Duration::from_secs(1)).await;
+
+            let current = (
+                download_size.load(Ordering::Relaxed),
+                upload_size.load(Ordering::Relaxed),
+            );
+            if last == Some(current) {
+                continue;
+            }
+
+            last = Some(current);
+            println!("netrix-traffic {} {}", current.0, current.1);
+        }
+    });
+
     if let Err(ref e) = redirector.open(&mut rx).await {
         error!("{}", e);
     }

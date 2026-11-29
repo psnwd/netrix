@@ -19,7 +19,7 @@ Verify no regression after each phase in [PLAN.md](PLAN.md). Windows 10 22H2 and
 | TUN mode | Adapter created, routes set, DNS works; stop removes adapter/routes; no leak after crash + restart |
 | Share mode | Second device via hotspot/Npcap routes through proxy |
 | DNS | aiodns rule split; custom DNS setting honored |
-| Tools | Delay test, STUN NAT test, bandwidth counter, GeoIP flag, update check |
+| Tools | Delay test, STUN NAT test, bandwidth counter (combined + split + Wi-Fi hotspot, TUN and Share), GeoIP flag, update check |
 | UI | i18n en + zh-CN, high-DPI 125/150/200%, log window, tray icon |
 | Failure | Bad server, port in use, core crash (Guard cleans up), network drop |
 | Shutdown | Exit while running leaves no stray processes, routes, firewall rules, scheduled tasks |

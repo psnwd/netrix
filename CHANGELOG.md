@@ -4,6 +4,25 @@ All notable changes to Netrix. The format follows [Keep a Changelog](https://kee
 
 ## [Unreleased]
 
+## [2.1.3] - 2026-11-29
+
+### Added
+- Status bar: **Show download and upload separately** (Settings > Others) splits the used traffic into `↓` and `↑`. While it is on the local port text is hidden to make room; hover the status text to see the ports.
+- **Wi-Fi hotspot usage** in the status bar: devices on *Share over Wi-Fi hotspot* are counted from the virtual access point adapter and shown as `Hotspot: <total>`, because Windows' sharing service forwards their traffic and it does not reliably cross the tunnel. *Settings > WinTUN > Combine hotspot usage in the total* adds it to **Used** instead. While the extra value is shown, the local port text is hidden.
+- Share mode (shared hotspot): the status bar shows the traffic of the connected devices. pcap2socks, which forwards them, now reports its own byte counters; ETW never saw this traffic because the proxied connections are loopback.
+- **DNS statistics** (Ad Blocker > Statistics...): lookups answered and refused by Netrix DNS, the names refused most often, the latest queries and a reset, read from counters the DNS service keeps in memory.
+- Ad blocker: optional **hagezi DoH** list, which refuses the well-known DNS-over-HTTPS endpoints so a device cannot bypass the blocker with its own resolver.
+- **Diagnostics window** (Options > Diagnostics): the four checks with their result and duration, plus copy and re-run, instead of a message box.
+
+### Changed
+- Status bar **Used** is the total of download and upload, and Process/Web modes count upload too (ETW send events), so all modes can show both speeds instead of `↑↓`.
+- Gaming window: the options block is a table, so a longer label in one language cannot overlap a control in the other column.
+- Redirector: its native log lines are forwarded to `application.log` instead of the debugger output, and the unused `RefreshIPTable` export was removed.
+- Release notes: one markdown renderer draws headings, bullets, quotes, code and links for the update prompt.
+
+### Fixed
+- Traffic display: an amount of 1 KiB or less showed `0 B`, and an exact multiple of a unit stayed in the smaller one (`1024 KiB` for a MiB). Units are now picked from the real value.
+
 ## [2.1.2] - 2026-11-29
 
 ### Fixed
@@ -121,3 +140,4 @@ Netrix is a fork of [Netch](https://github.com/NetchX/Netch) 1.9.7 by AmazingDM 
 [2.1.0]: https://github.com/psnwd/netrix/releases/tag/v2.1.0
 [2.1.1]: https://github.com/psnwd/netrix/releases/tag/v2.1.1
 [2.1.2]: https://github.com/psnwd/netrix/releases/tag/v2.1.2
+[2.1.3]: https://github.com/psnwd/netrix/releases/tag/v2.1.3

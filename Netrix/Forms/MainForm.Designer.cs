@@ -74,6 +74,7 @@
             this.UsedBandwidthLabel = new System.Windows.Forms.ToolStripStatusLabel();
             this.DownloadSpeedLabel = new System.Windows.Forms.ToolStripStatusLabel();
             this.UploadSpeedLabel = new System.Windows.Forms.ToolStripStatusLabel();
+            this.HotspotBandwidthLabel = new System.Windows.Forms.ToolStripStatusLabel();
             this.blankToolStripStatusLabel = new System.Windows.Forms.ToolStripStatusLabel();
             this.HttpStatusLabel = new System.Windows.Forms.ToolStripStatusLabel();
             this.NatTypeStatusLabel = new System.Windows.Forms.ToolStripStatusLabel();
@@ -539,6 +540,7 @@
             this.UsedBandwidthLabel,
             this.DownloadSpeedLabel,
             this.UploadSpeedLabel,
+            this.HotspotBandwidthLabel,
             this.blankToolStripStatusLabel,
             this.HttpStatusLabel,
             this.NatTypeStatusLabel,
@@ -576,6 +578,13 @@
             this.UploadSpeedLabel.Size = new System.Drawing.Size(59, 17);
             this.UploadSpeedLabel.Text = "↑: 0 KB/s";
             this.UploadSpeedLabel.Visible = false;
+            // 
+            // HotspotBandwidthLabel
+            // 
+            this.HotspotBandwidthLabel.Name = "HotspotBandwidthLabel";
+            this.HotspotBandwidthLabel.Size = new System.Drawing.Size(86, 17);
+            this.HotspotBandwidthLabel.Text = "Hotspot: 0 B";
+            this.HotspotBandwidthLabel.Visible = false;
             // 
             // blankToolStripStatusLabel
             // 
@@ -809,6 +818,7 @@
         private System.Windows.Forms.ToolStripMenuItem UninstallServiceToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem UpdateServersToolStripMenuItem;
         private System.Windows.Forms.ToolStripStatusLabel UploadSpeedLabel;
+        private System.Windows.Forms.ToolStripStatusLabel HotspotBandwidthLabel;
         private System.Windows.Forms.ToolStripStatusLabel UsedBandwidthLabel;
         private System.Windows.Forms.ToolStripLabel NewVersionLabel;
         private System.Windows.Forms.ToolStripLabel VersionLabel;

@@ -1,5 +1,5 @@
 #include "Based.h"
-#include "WaitGroup.h"
+
 
 BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call, LPVOID lpReserved)
 {
@@ -8,16 +8,6 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call, LPVOID lpReserv
     UNREFERENCED_PARAMETER(ul_reason_for_call);
 
     return TRUE;
-}
-
-WaitGroup wg;
-void UnicastIPChangeCallback(PVOID ctx, PMIB_UNICASTIPADDRESS_ROW row, MIB_NOTIFICATION_TYPE type)
-{
-    UNREFERENCED_PARAMETER(ctx);
-    UNREFERENCED_PARAMETER(row);
-    UNREFERENCED_PARAMETER(type);
-
-    wg.Done();
 }
 
 bool make(PMIB_IPFORWARD_ROW2 rule, USHORT inet, const char* address, UINT8 cidr, const char* gateway, ULONG index, ULONG metric)
@@ -82,18 +72,6 @@ extern "C" {
         return index;
     }
 
-    __declspec(dllexport) void __cdecl WaitForUnicastIP()
-    {
-        wg.Add(1);
-
-        HANDLE hCallback = NULL;
-        NotifyUnicastIpAddressChange(AF_INET, UnicastIPChangeCallback, NULL, FALSE, &hCallback);
-
-        wg.Wait();
-
-        CancelMibChangeNotify2(hCallback);
-    }
-
     __declspec(dllexport) BOOL __cdecl CreateIPv4(const char* address, const char* netmask, ULONG index)
     {
         ULONG addr = 0;
@@ -124,7 +102,7 @@ extern "C" {
         if (AF_INET == inet)
         {
             addr.Address.Ipv4.sin_family = inet;
-            if (!inet_pton(inet, address, &addr.Address.Ipv4.sin_addr))
+            if (inet_pton(inet, address, &addr.Address.Ipv4.sin_addr) != 1)
             {
                 return FALSE;
             }
@@ -132,7 +110,7 @@ extern "C" {
         else if (AF_INET6 == inet)
         {
             addr.Address.Ipv6.sin6_family = inet;
-            if (!inet_pton(inet, address, &addr.Address.Ipv6.sin6_addr))
+            if (inet_pton(inet, address, &addr.Address.Ipv6.sin6_addr) != 1)
             {
                 return FALSE;
             }

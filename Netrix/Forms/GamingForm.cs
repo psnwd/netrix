@@ -54,8 +54,8 @@ public class GamingForm : Form
     private void InitializeComponent()
     {
         Text = i18N.Translate("Gaming");
-        ClientSize = new Size(820, 600);
-        MinimumSize = new Size(700, 520);
+        ClientSize = new Size(880, 700);
+        MinimumSize = new Size(760, 620);
         StartPosition = FormStartPosition.CenterParent;
 
         _grid.Dock = DockStyle.Fill;
@@ -67,111 +67,166 @@ public class GamingForm : Form
         _grid.MultiSelect = false;
         _grid.RowHeadersVisible = false;
         _grid.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
-        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Server", HeaderText = "Server" });
-        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Group", HeaderText = "Group", FillWeight = 40 });
-        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Country", HeaderText = "Country", FillWeight = 30 });
-        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Delay", HeaderText = "Delay (ms)", FillWeight = 35 });
-        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "History", HeaderText = "History", FillWeight = 45 });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Server", HeaderText = "Server", FillWeight = 120 });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Group", HeaderText = "Group", FillWeight = 50 });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Country", HeaderText = "Country", FillWeight = 35 });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Delay", HeaderText = "Delay (ms)", FillWeight = 45 });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "History", HeaderText = "History", FillWeight = 60 });
         _grid.DoubleClick += (_, _) => UseSelected();
 
-        var options = new Panel { Dock = DockStyle.Bottom, Height = 232, Padding = new Padding(12, 8, 12, 8) };
+        // the whole options block is a table: fixed rows and two columns, so a longer label in one
+        // language can never sit on top of a control in the other column
+        var table = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 2,
+            RowCount = 9,
+            Margin = new Padding(0)
+        };
+        table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 55f));
+        table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 45f));
+        foreach (var height in new[] { 24, 20, 30, 30, 30, 30, 78, 30, 24 })
+            table.RowStyles.Add(new RowStyle(SizeType.Absolute, height));
 
-        _pathLabel.Location = new Point(12, 8);
-        _pathLabel.Size = new Size(540, 20);
+        _pathLabel.Dock = DockStyle.Fill;
         _pathLabel.Font = new Font("Segoe UI Semibold", 10f);
+        _pathLabel.TextAlign = ContentAlignment.MiddleLeft;
         _pathLabel.Text = i18N.Translate("Current path: not measured");
+        table.Controls.Add(_pathLabel, 0, 0);
+        table.SetColumnSpan(_pathLabel, 2);
 
-        _statusLabel.Location = new Point(12, 30);
-        _statusLabel.Size = new Size(540, 18);
+        _statusLabel.Dock = DockStyle.Fill;
         _statusLabel.ForeColor = SystemColors.GrayText;
         _statusLabel.Font = new Font("Segoe UI", 8.25f);
-
-        _killStatusLabel.Location = new Point(12, 202);
-        _killStatusLabel.Size = new Size(580, 18);
-        _killStatusLabel.ForeColor = SystemColors.GrayText;
-        _killStatusLabel.Font = new Font("Segoe UI", 8.25f);
+        _statusLabel.TextAlign = ContentAlignment.MiddleLeft;
+        table.Controls.Add(_statusLabel, 0, 1);
+        table.SetColumnSpan(_statusLabel, 2);
 
         _regionCheck.Text = i18N.Translate("Show the country of each server");
         _regionCheck.AutoSize = true;
-        _regionCheck.Location = new Point(12, 56);
+        _regionCheck.Anchor = AnchorStyles.Left;
+        table.Controls.Add(_regionCheck, 0, 2);
 
-        _jitterCheck.Text = i18N.Translate("Also read jitter and loss on every path test");
-        _jitterCheck.AutoSize = true;
-        _jitterCheck.Location = new Point(12, 80);
-
-        _autoProbeCheck.Text = i18N.Translate("Test the path when this window opens");
-        _autoProbeCheck.AutoSize = true;
-        _autoProbeCheck.Location = new Point(12, 104);
-
-        _watchdogCheck.Text = i18N.Translate("Watchdog: restart the tunnel when the server stops answering");
-        _watchdogCheck.AutoSize = true;
-        _watchdogCheck.Location = new Point(12, 128);
-
-        _intervalBox.Location = new Point(470, 127);
-        _intervalBox.Size = new Size(60, 23);
-        _intervalBox.Minimum = 10;
-        _intervalBox.Maximum = 600;
-        var intervalLabel = new Label { Text = i18N.Translate("every (s)"), AutoSize = true, Location = new Point(534, 130) };
-
-        _mtuBox.Location = new Point(470, 55);
-        _mtuBox.Size = new Size(60, 23);
+        var mtuLabel = new Label
+        {
+            Text = i18N.Translate("TUN MTU"),
+            AutoSize = true,
+            Anchor = AnchorStyles.Left,
+            Margin = new Padding(0, 0, 8, 0)
+        };
+        _mtuBox.Width = 64;
+        _mtuBox.Anchor = AnchorStyles.Left;
         _mtuBox.Minimum = 1280;
         _mtuBox.Maximum = 1500;
         _mtuBox.Increment = 10;
-        var mtuLabel = new Label { Text = i18N.Translate("TUN MTU"), AutoSize = true, Location = new Point(400, 58) };
+        var mtuPanel = Row(mtuLabel, _mtuBox);
+        table.Controls.Add(mtuPanel, 1, 2);
 
-        _killSwitchCheck.Text = i18N.Translate("Kill switch: while started, only Netrix may reach the internet");
-        _killSwitchCheck.AutoSize = true;
-        _killSwitchCheck.Location = new Point(12, 152);
+        _jitterCheck.Text = i18N.Translate("Also read jitter and loss on every path test");
+        _jitterCheck.AutoSize = true;
+        _jitterCheck.Anchor = AnchorStyles.Left;
+        table.Controls.Add(_jitterCheck, 0, 3);
+
+        _autoProbeCheck.Text = i18N.Translate("Test the path when this window opens");
+        _autoProbeCheck.AutoSize = true;
+        _autoProbeCheck.Anchor = AnchorStyles.Left;
+        table.Controls.Add(_autoProbeCheck, 0, 4);
+
+        _watchdogCheck.Text = i18N.Translate("Watchdog: restart the tunnel when the server stops answering");
+        _watchdogCheck.AutoSize = true;
+        _watchdogCheck.Anchor = AnchorStyles.Left;
+        table.Controls.Add(_watchdogCheck, 0, 5);
+
+        var intervalLabel = new Label
+        {
+            Text = i18N.Translate("every (s)"),
+            AutoSize = true,
+            Anchor = AnchorStyles.Left,
+            Margin = new Padding(0, 0, 8, 0)
+        };
+        _intervalBox.Width = 64;
+        _intervalBox.Anchor = AnchorStyles.Left;
+        _intervalBox.Minimum = 10;
+        _intervalBox.Maximum = 600;
+        table.Controls.Add(Row(intervalLabel, _intervalBox), 1, 5);
 
         _autoProfileCheck.Text = i18N.Translate("Start a profile when its game runs, stop it when the game exits");
         _autoProfileCheck.AutoSize = true;
-        _autoProfileCheck.Location = new Point(12, 176);
-
-        _rulesBox.Location = new Point(400, 150);
-        _rulesBox.Size = new Size(200, 46);
-        _rulesBox.Multiline = true;
-        _rulesBox.ScrollBars = ScrollBars.Vertical;
+        _autoProfileCheck.Anchor = AnchorStyles.Left;
+        table.Controls.Add(_autoProfileCheck, 0, 6);
 
         var rulesLabel = new Label
         {
             Text = i18N.Translate("game.exe=Profile, one per line"),
-            AutoSize = true,
-            Location = new Point(400, 130),
+            Dock = DockStyle.Top,
+            Height = 18,
             Font = new Font("Segoe UI", 8.25f)
+        };
+        _rulesBox.Dock = DockStyle.Fill;
+        _rulesBox.Multiline = true;
+        _rulesBox.ScrollBars = ScrollBars.Vertical;
+        var rulesPanel = new Panel { Dock = DockStyle.Fill, Margin = new Padding(0, 2, 0, 2) };
+        rulesPanel.Controls.Add(_rulesBox);
+        rulesPanel.Controls.Add(rulesLabel);
+        table.Controls.Add(rulesPanel, 1, 6);
+
+        _killSwitchCheck.Text = i18N.Translate("Kill switch: while started, only Netrix may reach the internet");
+        _killSwitchCheck.AutoSize = true;
+        _killSwitchCheck.Anchor = AnchorStyles.Left;
+        table.Controls.Add(_killSwitchCheck, 0, 7);
+        table.SetColumnSpan(_killSwitchCheck, 2);
+
+        _killStatusLabel.Dock = DockStyle.Fill;
+        _killStatusLabel.ForeColor = SystemColors.GrayText;
+        _killStatusLabel.Font = new Font("Segoe UI", 8.25f);
+        _killStatusLabel.TextAlign = ContentAlignment.MiddleLeft;
+        table.Controls.Add(_killStatusLabel, 0, 8);
+        table.SetColumnSpan(_killStatusLabel, 2);
+
+        var actions = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Bottom,
+            Height = 42,
+            FlowDirection = FlowDirection.RightToLeft,
+            WrapContents = false,
+            Padding = new Padding(0, 6, 0, 0)
         };
 
         _testPathButton.Text = i18N.Translate("Test path");
-        _testPathButton.Location = new Point(610, 8);
-        _testPathButton.Size = new Size(90, 26);
+        _testPathButton.AutoSize = true;
+        _testPathButton.MinimumSize = new Size(96, 28);
         _testPathButton.Click += async (_, _) => await TestPathAsync();
 
         _useBestButton.Text = i18N.Translate("Use best");
-        _useBestButton.Location = new Point(706, 8);
-        _useBestButton.Size = new Size(90, 26);
+        _useBestButton.AutoSize = true;
+        _useBestButton.MinimumSize = new Size(96, 28);
         _useBestButton.Click += (_, _) => UseBest();
 
         _presetButton.Text = i18N.Translate("Gaming preset");
-        _presetButton.Location = new Point(610, 42);
-        _presetButton.Size = new Size(186, 26);
+        _presetButton.AutoSize = true;
+        _presetButton.MinimumSize = new Size(120, 28);
         _presetButton.Click += (_, _) => ApplyPreset();
 
         _saveButton.Text = i18N.Translate("Save");
-        _saveButton.Location = new Point(610, 168);
-        _saveButton.Size = new Size(90, 28);
+        _saveButton.AutoSize = true;
+        _saveButton.MinimumSize = new Size(96, 28);
         _saveButton.Click += async (_, _) => await SaveAsync();
 
         _closeButton.Text = i18N.Translate("Close");
-        _closeButton.Location = new Point(706, 168);
-        _closeButton.Size = new Size(90, 28);
+        _closeButton.AutoSize = true;
+        _closeButton.MinimumSize = new Size(96, 28);
         _closeButton.DialogResult = DialogResult.Cancel;
 
-        options.Controls.AddRange(new Control[]
-        {
-            _pathLabel, _statusLabel, _regionCheck, _jitterCheck, _autoProbeCheck, _watchdogCheck, _intervalBox,
-            intervalLabel, _mtuBox, mtuLabel, _killSwitchCheck, _autoProfileCheck, _rulesBox, rulesLabel,
-            _testPathButton, _useBestButton, _presetButton, _saveButton, _closeButton
-        });
+        // RightToLeft: the first one added ends up rightmost
+        actions.Controls.Add(_closeButton);
+        actions.Controls.Add(_saveButton);
+        actions.Controls.Add(_presetButton);
+        actions.Controls.Add(_useBestButton);
+        actions.Controls.Add(_testPathButton);
+
+        var options = new Panel { Dock = DockStyle.Bottom, Height = 344, Padding = new Padding(12, 6, 12, 8) };
+        options.Controls.Add(table);
+        options.Controls.Add(actions);
 
         Controls.Add(_grid);
         Controls.Add(options);
@@ -190,6 +245,23 @@ public class GamingForm : Form
             (_presetButton, "Set the MTU to 1400, enable the watchdog and the path test. Nothing is saved until you press Save."));
 
         i18N.TranslateForm(this);
+    }
+
+    /// <summary>
+    ///     A label and a control side by side, filling one table cell
+    /// </summary>
+    private static FlowLayoutPanel Row(Control label, Control control)
+    {
+        var panel = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            FlowDirection = FlowDirection.LeftToRight,
+            WrapContents = false,
+            Margin = new Padding(0)
+        };
+        panel.Controls.Add(label);
+        panel.Controls.Add(control);
+        return panel;
     }
 
     #endregion

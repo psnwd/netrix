@@ -77,6 +77,7 @@ namespace Netrix.Forms
             this.ProxyDNSCheckBox = new System.Windows.Forms.CheckBox();
             this.GlobalBypassIPsButton = new System.Windows.Forms.Button();
             this.ShareOverHotspotCheckBox = new System.Windows.Forms.CheckBox();
+            this.CombineHotspotTrafficCheckBox = new System.Windows.Forms.CheckBox();
             this.v2rayTabPage = new System.Windows.Forms.TabPage();
             this.XrayConeCheckBox = new System.Windows.Forms.CheckBox();
             this.TLSAllowInsecureCheckBox = new System.Windows.Forms.CheckBox();
@@ -106,6 +107,7 @@ namespace Netrix.Forms
             this.NoSupportDialogCheckBox = new System.Windows.Forms.CheckBox();
             this.CheckBetaUpdateCheckBox = new System.Windows.Forms.CheckBox();
             this.UpdateServersWhenOpenedCheckBox = new System.Windows.Forms.CheckBox();
+            this.SeparateTrafficCheckBox = new System.Windows.Forms.CheckBox();
             this.AioDNSTabPage = new System.Windows.Forms.TabPage();
             this.StrictFallbackCheckBox = new System.Windows.Forms.CheckBox();
             this.DnsPresetLabel = new System.Windows.Forms.Label();
@@ -463,6 +465,7 @@ namespace Netrix.Forms
             this.WinTUNTabPage.Controls.Add(this.WinTUNGroupBox);
             this.WinTUNTabPage.Controls.Add(this.GlobalBypassIPsButton);
             this.WinTUNTabPage.Controls.Add(this.ShareOverHotspotCheckBox);
+            this.WinTUNTabPage.Controls.Add(this.CombineHotspotTrafficCheckBox);
             this.WinTUNTabPage.Location = new System.Drawing.Point(4, 29);
             this.WinTUNTabPage.Name = "WinTUNTabPage";
             this.WinTUNTabPage.Padding = new System.Windows.Forms.Padding(3);
@@ -598,6 +601,16 @@ namespace Netrix.Forms
             this.ShareOverHotspotCheckBox.TabIndex = 2;
             this.ShareOverHotspotCheckBox.Text = "Share over Wi-Fi hotspot";
             this.ShareOverHotspotCheckBox.UseVisualStyleBackColor = true;
+            // 
+            // CombineHotspotTrafficCheckBox
+            // 
+            this.CombineHotspotTrafficCheckBox.AutoSize = true;
+            this.CombineHotspotTrafficCheckBox.Location = new System.Drawing.Point(146, 230);
+            this.CombineHotspotTrafficCheckBox.Name = "CombineHotspotTrafficCheckBox";
+            this.CombineHotspotTrafficCheckBox.Size = new System.Drawing.Size(220, 21);
+            this.CombineHotspotTrafficCheckBox.TabIndex = 3;
+            this.CombineHotspotTrafficCheckBox.Text = "Combine hotspot usage in the total";
+            this.CombineHotspotTrafficCheckBox.UseVisualStyleBackColor = true;
             // 
             // v2rayTabPage
             // 
@@ -800,6 +813,7 @@ namespace Netrix.Forms
             this.OtherTabPage.Controls.Add(this.NoSupportDialogCheckBox);
             this.OtherTabPage.Controls.Add(this.CheckBetaUpdateCheckBox);
             this.OtherTabPage.Controls.Add(this.UpdateServersWhenOpenedCheckBox);
+            this.OtherTabPage.Controls.Add(this.SeparateTrafficCheckBox);
             this.OtherTabPage.Location = new System.Drawing.Point(4, 29);
             this.OtherTabPage.Name = "OtherTabPage";
             this.OtherTabPage.Padding = new System.Windows.Forms.Padding(3);
@@ -902,6 +916,16 @@ namespace Netrix.Forms
             this.UpdateServersWhenOpenedCheckBox.Text = "Update Servers when opened";
             this.UpdateServersWhenOpenedCheckBox.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
             this.UpdateServersWhenOpenedCheckBox.UseVisualStyleBackColor = true;
+            // 
+            // SeparateTrafficCheckBox
+            // 
+            this.SeparateTrafficCheckBox.AutoSize = true;
+            this.SeparateTrafficCheckBox.Location = new System.Drawing.Point(16, 176);
+            this.SeparateTrafficCheckBox.Name = "SeparateTrafficCheckBox";
+            this.SeparateTrafficCheckBox.Size = new System.Drawing.Size(198, 21);
+            this.SeparateTrafficCheckBox.TabIndex = 9;
+            this.SeparateTrafficCheckBox.Text = "Show download and upload separately";
+            this.SeparateTrafficCheckBox.UseVisualStyleBackColor = true;
             // 
             // AioDNSTabPage
             // 
@@ -1089,6 +1113,7 @@ namespace Netrix.Forms
         private System.Windows.Forms.TextBox TUNTAPAddressTextBox;
         private System.Windows.Forms.Button GlobalBypassIPsButton;
         private System.Windows.Forms.CheckBox ShareOverHotspotCheckBox;
+        private System.Windows.Forms.CheckBox CombineHotspotTrafficCheckBox;
         private System.Windows.Forms.CheckBox FilterDNSCheckBox;
         private System.Windows.Forms.Button ControlButton;
         private System.Windows.Forms.FlowLayoutPanel flowLayoutPanel1;
@@ -1150,6 +1175,7 @@ namespace Netrix.Forms
         private System.Windows.Forms.CheckBox FilterTCPCheckBox;
         private System.Windows.Forms.CheckBox FilterUDPCheckBox;
         private System.Windows.Forms.CheckBox DNSProxyCheckBox;
+        private System.Windows.Forms.CheckBox SeparateTrafficCheckBox;
         private ErrorProvider errorProvider;
     }
 }

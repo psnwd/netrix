@@ -15,7 +15,7 @@ namespace Netrix.Services;
 /// </summary>
 public static class Diagnostics
 {
-    public sealed record Result(string Name, bool Ok, string Detail);
+    public sealed record Result(string Name, bool Ok, string Detail, long Milliseconds);
 
     private const string ProbeHost = "www.gstatic.com";
 
@@ -39,15 +39,16 @@ public static class Diagnostics
 
         results.Add(await CheckAsync("Ad blocker (DNS)", async () =>
         {
-            // a blocked name must answer nothing; a name that resolves means the list is not in effect
             var blocked = await DnsUtils.LookupAsync("doubleclick.net", timeout: 5000);
-            var enabled = AdBlockService.Config.Enabled && AdBlockService.Config.BlockDns;
-            if (!enabled)
-                return (true, "off in the ad blocker settings");
+            var config = AdBlockService.Config;
+
+            if (!config.Enabled || !config.BlockDns)
+                // name the flag that is off: "off" alone left no way to tell which switch to look at
+                return (true, $"not in effect (enabled={config.Enabled}, dns={config.BlockDns})");
 
             return blocked != null
                 ? (false, $"doubleclick.net still resolves to {blocked}")
-                : (true, $"doubleclick.net is blocked, {AdBlockService.Config.LastRuleCount:N0} rules");
+                : (true, $"doubleclick.net is blocked, {config.LastRuleCount:N0} rules");
         }));
 
         results.Add(await CheckAsync("Server connection", async () =>
@@ -145,14 +146,15 @@ public static class Diagnostics
         {
             var (ok, detail) = await check();
             timer.Stop();
-            var result = new Result(name, ok, $"{detail} ({timer.ElapsedMilliseconds} ms)");
-            Log.Information("Diagnostics {Name}: {Ok} {Detail}", name, ok ? "OK" : "FAILED", result.Detail);
+            var result = new Result(name, ok, detail, timer.ElapsedMilliseconds);
+            Log.Information("Diagnostics {Name}: {Ok} {Detail} ({Ms} ms)", name, ok ? "OK" : "FAILED", detail,
+                result.Milliseconds);
             return result;
         }
         catch (Exception e)
         {
             timer.Stop();
-            var result = new Result(name, false, $"{e.Message} ({timer.ElapsedMilliseconds} ms)");
+            var result = new Result(name, false, e.Message, timer.ElapsedMilliseconds);
             Log.Warning(e, "Diagnostics {Name} failed", name);
             return result;
         }
@@ -162,7 +164,7 @@ public static class Diagnostics
     {
         var lines = new List<string>();
         foreach (var result in results)
-            lines.Add($"{(result.Ok ? "OK  " : "FAIL")}  {result.Name}: {result.Detail}");
+            lines.Add($"{(result.Ok ? "OK  " : "FAIL")}  {result.Name}: {result.Detail} ({result.Milliseconds} ms)");
 
         return string.Join(Environment.NewLine, lines);
     }

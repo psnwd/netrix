@@ -277,7 +277,7 @@ void tcpClosed(ENDPOINT_ID id, PNF_TCP_CONN_INFO info)
 
 	TCPHandler::DeleteHandler(client);
 
-	printf("[Redirector][EventHandler][tcpClosed][%llu][%lu]\n", id, info->processId);
+	LogF("[Redirector][EventHandler][tcpClosed][%llu][%lu]\n", id, info->processId);
 }
 
 void udpCreated(ENDPOINT_ID id, PNF_UDP_CONN_INFO info)
@@ -393,7 +393,7 @@ void udpClosed(ENDPOINT_ID id, PNF_UDP_CONN_INFO info)
 {
 	UNREFERENCED_PARAMETER(info);
 
-	printf("[Redirector][EventHandler][udpClosed][%llu]\n", id);
+	LogF("[Redirector][EventHandler][udpClosed][%llu]\n", id);
 
 	lock_guard<mutex> lg(udpContextLock);
 	if (udpContext.find(id) != udpContext.end())

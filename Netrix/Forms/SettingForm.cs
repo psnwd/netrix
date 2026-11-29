@@ -55,6 +55,7 @@ public partial class SettingForm : BindingForm
             (TUNTAPDNSTextBox, "DNS server used when custom DNS is on."),
             (ProxyDNSCheckBox, "Send the custom DNS lookups through the proxy."),
             (ShareOverHotspotCheckBox, "Start the Windows Wi-Fi hotspot from the tunnel, so devices that connect use the proxy. Off = Windows shares the physical adapter."),
+            (CombineHotspotTrafficCheckBox, "Add the traffic of the devices on the Wi-Fi hotspot to the Used total. Off = it is shown as its own \"Hotspot\" value, so it can be compared with this PC's traffic.\nThis needs Share over Wi-Fi hotspot, on the same tab."),
             (GlobalBypassIPsButton, "IP addresses and ranges that never go through the proxy in any TUN mode, e.g. 192.168.1.0/24."),
             // V2Ray
             (XrayConeCheckBox, "Full cone NAT for UDP (better for games). The server must run Xray-core 1.3.0 or newer."),
@@ -72,6 +73,7 @@ public partial class SettingForm : BindingForm
             (NoSupportDialogCheckBox, "Hide the support warning dialog."),
             (CheckBetaUpdateCheckBox, "Also offer pre-release versions when checking for updates."),
             (UpdateServersWhenOpenedCheckBox, "Refresh your subscriptions each time Netrix opens."),
+            (SeparateTrafficCheckBox, "Show the download and upload totals in the status bar separately. Off = one combined value.\nOn makes the status bar wider, so the local port text is hidden (hover the status text to see the ports)."),
             // AioDNS
             (ChinaDNSLabel, "DNS server for domestic (China) lookups. Format: tcp://223.5.5.5:53 or tls://host:853."),
             (ChinaDNSTextBox, "DNS server for domestic (China) lookups. Format: tcp://223.5.5.5:53 or tls://host:853."),
@@ -189,6 +191,8 @@ public partial class SettingForm : BindingForm
 
         BindCheckBox(ShareOverHotspotCheckBox, b => Global.Settings.ShareOverHotspot = b, Global.Settings.ShareOverHotspot);
 
+        BindCheckBox(CombineHotspotTrafficCheckBox, b => Global.Settings.CombineHotspotTraffic = b, Global.Settings.CombineHotspotTraffic);
+
         #endregion
 
         #region V2Ray
@@ -243,6 +247,8 @@ public partial class SettingForm : BindingForm
         BindCheckBox(UpdateServersWhenOpenedCheckBox, b => Global.Settings.UpdateServersWhenOpened = b, Global.Settings.UpdateServersWhenOpened);
 
         BindCheckBox(NoSupportDialogCheckBox, b => Global.Settings.NoSupportDialog = b, Global.Settings.NoSupportDialog);
+
+        BindCheckBox(SeparateTrafficCheckBox, b => Global.Settings.SeparateTrafficCounts = b, Global.Settings.SeparateTrafficCounts);
 
         #endregion
 
