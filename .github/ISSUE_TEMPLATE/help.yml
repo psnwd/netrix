@@ -1,0 +1,78 @@
+name: Help / question
+description: Ask for help with a server, a mode, a setting or an error message
+title: "[Help] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Before opening this, try **Options → Diagnostics...** and the **Help → Documentation** window; they name
+        most connection problems.
+
+        Do not paste server addresses, passwords or subscription links. For a security problem use
+        [SECURITY.md](https://github.com/psnwd/netrix/blob/main/SECURITY.md) instead of an issue.
+
+  - type: textarea
+    id: goal
+    attributes:
+      label: What are you trying to do?
+      description: For example "route only my game through the proxy", "share the proxy with my phone" or "make DNS work again".
+      placeholder: I want to ...
+    validations:
+      required: true
+
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Mode
+      description: The mode selected in the main window.
+      options:
+        - Process (chosen apps)
+        - TUN (the whole PC)
+        - Share (other devices)
+        - Web (Windows system proxy)
+        - Not sure, or it happens without pressing Start
+    validations:
+      required: true
+
+  - type: textarea
+    id: behaviour
+    attributes:
+      label: What happens instead?
+      description: The exact error text, which apps fail, whether the delay test passes, and whether another mode works.
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: tried
+    attributes:
+      label: What have you tried?
+      options:
+        - label: Ran Options → Diagnostics... and every check passed
+        - label: Read the Help → Documentation window
+        - label: Tried another server
+        - label: Restarted Netrix (or Windows)
+        - label: Looked at logging\application.log
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Drag `logging\application.log` (and the mode's log, e.g. `logging\tun2socks.log`) here. Remove server addresses, usernames and passwords first.
+      render: txt
+
+  - type: input
+    id: version
+    attributes:
+      label: Netrix version
+      description: The version label at the bottom of the main window.
+      placeholder: e.g. 2.1.3
+    validations:
+      required: true
+
+  - type: input
+    id: os
+    attributes:
+      label: Windows version
+      placeholder: e.g. Windows 11 23H2 x64
+    validations:
+      required: true
