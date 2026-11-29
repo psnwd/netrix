@@ -8,6 +8,8 @@ published under the same license.
 
 - Small, focused pull requests are much easier to review than one large change.
 - For a new feature or a behaviour change, open an issue first so the approach can be agreed on.
+- By taking part you agree to the [Code of Conduct](.github/CODE_OF_CONDUCT.md); report problems privately, not in a
+  public thread.
 - Security problems do **not** belong in a public issue — see [SECURITY.md](SECURITY.md).
 
 ## Build
