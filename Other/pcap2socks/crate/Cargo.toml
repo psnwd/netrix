@@ -13,15 +13,15 @@ categories = ["command-line-utilities", "network-programming"]
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
 [dependencies]
-async-socks5 = "0.5.0"
+async-socks5 = "0.6.0"
 clap = { version = "2.33.1", default-features = false, features = ["suggestions", "vec_map"] }
-dns-lookup = "1.0.8"
+dns-lookup = "4.0.2"
 env_logger = { version = "0.9.0", default-features = false, features = ["termcolor", "humantime", "regex"] }
-ipnetwork = "0.20.0"
+ipnetwork = "0.21.1"
 log = "0.4.14"
 lru = "0.19.2"
 pnet = "0.35.0"
-rand = "0.8.4"
+rand = "0.10.4"
 structopt = { version = "0.3.22", default-features = false, features = ["suggestions"] }
 tokio = { version = "1.9.0", features = ["rt", "rt-multi-thread", "io-util", "net", "time", "macros", "sync"] }
 
