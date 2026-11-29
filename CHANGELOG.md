@@ -4,6 +4,16 @@ All notable changes to Netrix. The format follows [Keep a Changelog](https://kee
 
 ## [Unreleased]
 
+## [2.1.6] - 2026-11-29
+
+### Security
+- pcap2socks: removed the `atty` dependency (potential unaligned read on Windows; the crate is unmaintained) and updated `regex`, `thread_local`, `lru` and `tokio` to versions without known advisories.
+
+### Changed
+- tun2socks: `github.com/miekg/dns` 1.1.73, `golang.org/x/sys` 0.47.0 and `golang.org/x/net` 0.57.0.
+- Dependabot covers the Cargo and tun2socks groups and labels its pull requests.
+- Added a code of conduct and a pull request template.
+
 ## [2.1.5] - 2026-11-29
 
 ### Fixed
@@ -158,3 +168,4 @@ Netrix is a fork of [Netch](https://github.com/NetchX/Netch) 1.9.7 by AmazingDM 
 [2.1.3]: https://github.com/psnwd/netrix/releases/tag/v2.1.3
 [2.1.4]: https://github.com/psnwd/netrix/releases/tag/v2.1.4
 [2.1.5]: https://github.com/psnwd/netrix/releases/tag/v2.1.5
+[2.1.6]: https://github.com/psnwd/netrix/releases/tag/v2.1.6

@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-2.1.5-2f81f7" />
+  <img alt="Version" src="https://img.shields.io/badge/version-2.1.6-2f81f7" />
   <img alt="Platform" src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011%20x64-0078d4" />
   <img alt=".NET" src="https://img.shields.io/badge/.NET-10-512bd4" />
   <img alt="License" src="https://img.shields.io/badge/license-GPLv3-green" />
