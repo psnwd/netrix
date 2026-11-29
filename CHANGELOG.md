@@ -4,6 +4,13 @@ All notable changes to Netrix. The format follows [Keep a Changelog](https://kee
 
 ## [Unreleased]
 
+## [2.1.4] - 2026-11-29
+
+### Changed
+- Dependencies: pcap2socks uses `lru` 0.16.3, and tun2socks uses `golang.org/x/sys` 0.45.0 with `golang.org/x/net` 0.55.0, so its module now requires Go 1.25 and the shipped DLL is built with Go 1.25 instead of 1.17.1.
+- NuGet: TraceEvent 4.0.2, Microsoft.VisualStudio.Threading 18.12.1, CsWin32 0.3.371, System.Management 11.0.0, System.ServiceProcess.ServiceController 11.0.0, Serilog 4.4.1, Serilog.Extensions.Hosting 11.0.0, Microsoft.NET.Test.Sdk 18.12.0.
+- GitHub Actions are on their current majors (checkout 7, setup-dotnet 6, cache 6, setup-go 7, setup-msbuild 3, upload-artifact 7, download-artifact 8, codeql-action 4, dependency-review-action 5, action-gh-release 3, stale 11).
+
 ## [2.1.3] - 2026-11-29
 
 ### Added
@@ -141,3 +148,4 @@ Netrix is a fork of [Netch](https://github.com/NetchX/Netch) 1.9.7 by AmazingDM 
 [2.1.1]: https://github.com/psnwd/netrix/releases/tag/v2.1.1
 [2.1.2]: https://github.com/psnwd/netrix/releases/tag/v2.1.2
 [2.1.3]: https://github.com/psnwd/netrix/releases/tag/v2.1.3
+[2.1.4]: https://github.com/psnwd/netrix/releases/tag/v2.1.4

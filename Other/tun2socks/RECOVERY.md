@@ -14,7 +14,8 @@ resolve anywhere. `go version -m` shows the build info the rewrite pins:
 | --- | --- |
 | github.com/miekg/dns | v1.1.43 |
 | github.com/yl2chen/cidranger | v1.0.2 |
-| golang.org/x/sys | v0.0.0-20210917161153-d61c044b1678 |
+| golang.org/x/sys | v0.0.0-20210917161153-d61c044b1678 in the original; **v0.45.0** after the dependency bump |
+| golang.org/x/net (indirect) | **v0.55.0** after the dependency bump |
 | golang.zx2c4.com/wireguard | v0.0.0-20210905140043-2ef39d47540c |
 | github.com/aiocloud/shadowsocks (socks addr helpers) | replaced by `github.com/shadowsocks/go-shadowsocks2` v0.1.5 `socks` (same helpers) |
 
@@ -46,6 +47,11 @@ set CGO_ENABLED=1 GOOS=windows GOARCH=amd64
 go1.17.1 build -a -buildmode=c-shared -trimpath -asmflags "-s -w" -ldflags "-s -w" -o tun2socks.dll .
 ```
 
+> **Toolchain note:** `go.mod` now requires `go 1.25.0`, because `golang.org/x/sys` v0.45.0 and `golang.org/x/net`
+> v0.55.0 both declare `go 1.25.0`. Go 1.17.1 can no longer parse the module, so current builds use Go 1.25.x
+> (`GO125` in `build.ps1` / CI). The sizes and function-table numbers below are from the go1.17.1 build and will
+> differ for a Go 1.25 build.
+
 | Check | Result |
 | --- | --- |
 | DLL size | 4,680,192 bytes (original 4,676,608) |
@@ -65,7 +71,7 @@ go1.17.1 build -a -buildmode=c-shared -trimpath -asmflags "-s -w" -ldflags "-s -
 - The `aiocloud/shadowsocks/socks` helpers were replaced by the go-shadowsocks2 equivalents; same wire format, not compared byte for byte.
 - The exact text of three rarely seen log lines was taken from the data section; the SOCKS auth failure message is `authentication failed`.
 
-**Wired in:** `Other/tun2socks/build.ps1` builds the module with Go 1.17.1 into `Other\release\tun2socks.bin`. `Other/build.ps1` runs it with the other `Other/*` tools, and the root `build.ps1` copies `Other\release\*.bin` over the `Storage\tun2socks.bin` it copied first, so the release now ships the rebuilt DLL. CI installs Go 1.17.1 for it (`GO117`). `Storage/tun2socks.bin` stays as the original reference and as a fallback when `Other\release` has no `tun2socks.bin`. To go back to the original, delete `Other/tun2socks/build.ps1`.
+**Wired in:** `Other/tun2socks/build.ps1` builds the module with Go 1.25.x into `Other\release\tun2socks.bin`. `Other/build.ps1` runs it with the other `Other/*` tools, and the root `build.ps1` copies `Other\release\*.bin` over the `Storage\tun2socks.bin` it copied first, so the release now ships the rebuilt DLL. CI installs Go 1.25 for it (`GO125`; it was 1.17.1 until the x/sys and x/net bump forced `go 1.25.0`). `Storage/tun2socks.bin` stays as the original reference and as a fallback when `Other\release` has no `tun2socks.bin`. To go back to the original, delete `Other/tun2socks/build.ps1`.
 
 ## `Storage/nfdriver.sys` (not recovered, on purpose)
 

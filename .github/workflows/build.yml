@@ -22,15 +22,15 @@ jobs:
     runs-on: windows-2022
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup .NET
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
 
       - name: Cache NuGet packages
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', 'common.props', 'global.json') }}
           restore-keys: nuget-${{ runner.os }}-
@@ -48,10 +48,10 @@ jobs:
         working-directory: Other\aiodns
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v7
         with:
           go-version: stable
           cache-dependency-path: Other\aiodns\go.sum
@@ -80,57 +80,58 @@ jobs:
     runs-on: windows-2022
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       # each cache is keyed by the sources (and build script) that produce it, build output folders excluded
       - name: Cache Netrix
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           key: netrix-${{ runner.os }}-app-${{ hashFiles('Netrix/**', '!Netrix/bin/**', '!Netrix/obj/**', 'common.props', 'global.json', 'build.ps1') }}
           path: Netrix\bin
 
       - name: Cache Other (tun2socks, aiodns, pcap2socks, v2ray-sn, wintun)
         id: cache_other
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           key: netrix-${{ runner.os }}-other-${{ hashFiles('Other/**', '!Other/release/**', '!Other/pcap2socks/crate/target/**') }}
           path: Other\release
 
       - name: Cache Redirector
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           key: netrix-${{ runner.os }}-redirector-${{ hashFiles('Redirector/**', '!Redirector/bin/**', '!Redirector/obj/**') }}
           path: Redirector\bin
 
       - name: Cache RouteHelper
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           key: netrix-${{ runner.os }}-routehelper-${{ hashFiles('RouteHelper/**', '!RouteHelper/bin/**', '!RouteHelper/obj/**') }}
           path: RouteHelper\bin
 
       - name: Cache NuGet packages
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', 'common.props', 'global.json') }}
           restore-keys: nuget-${{ runner.os }}-
           path: ~\.nuget\packages
 
       # the toolchains below are only needed when Other\release was not restored from the cache
-      - name: Setup Go 1.17.1 (tun2socks)
-        uses: actions/setup-go@v5
+      # tun2socks go.mod requires go >= 1.25.0 (golang.org/x/sys, golang.org/x/net)
+      - name: Setup Go 1.25 (tun2socks)
+        uses: actions/setup-go@v7
         if: steps.cache_other.outputs.cache-hit != 'true'
         with:
-          go-version: '1.17.1'
+          go-version: '1.25.x'
           cache: false
 
-      - name: Export Go 1.17.1 root
+      - name: Export Go 1.25 root
         shell: pwsh
         if: steps.cache_other.outputs.cache-hit != 'true'
         run: |
-          echo "GO117=$(go env GOROOT)" | Out-File -Append -Encoding UTF8 -FilePath $Env:GITHUB_ENV
+          echo "GO125=$(go env GOROOT)" | Out-File -Append -Encoding UTF8 -FilePath $Env:GITHUB_ENV
 
       - name: Setup Go 1.18 (v2ray-sn)
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v7
         if: steps.cache_other.outputs.cache-hit != 'true'
         with:
           go-version: '1.18.10'
@@ -143,7 +144,7 @@ jobs:
           echo "GO118=$(go env GOROOT)" | Out-File -Append -Encoding UTF8 -FilePath $Env:GITHUB_ENV
 
       - name: Setup Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v7
         if: steps.cache_other.outputs.cache-hit != 'true'
         with:
           go-version: stable
@@ -161,12 +162,12 @@ jobs:
         if: steps.cache_other.outputs.cache-hit != 'true'
 
       - name: Setup .NET
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
 
       - name: Setup MSBuild
-        uses: microsoft/setup-msbuild@v2
+        uses: microsoft/setup-msbuild@v3
 
       - name: Build
         shell: pwsh
@@ -189,7 +190,7 @@ jobs:
           }
 
       - name: Upload
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: release
           path: .build\release

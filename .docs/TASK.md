@@ -85,7 +85,7 @@ Phases map to [PLAN.md](PLAN.md). One task per commit/PR.
 
 ## tun2socks rewrite
 - [x] `Other/tun2socks` rebuilt from the binary (see its RECOVERY.md); 4,541 of 4,547 shared functions have identical code size; unit tests pass
-- [x] Wired in: `Other/tun2socks/build.ps1` -> `Other/release/tun2socks.bin` overrides `Storage/tun2socks.bin` in the release; CI installs Go 1.17.1 (`GO117`); verified with an isolated local run (same 4,680,192 byte output)
+- [x] Wired in: `Other/tun2socks/build.ps1` -> `Other/release/tun2socks.bin` overrides `Storage/tun2socks.bin` in the release; CI installs Go 1.25 (`GO125`, was 1.17.1 before the x/sys/x/net bump); output verified with an isolated local run (4,680,192 bytes on the go1.17.1 toolchain)
 - [ ] Not verified: CI run with the new steps; TUN mode with the rebuilt DLL as admin with `wintun.dll` (nothing has been tested with real traffic)
 - [ ] Rollback: delete `Other/tun2socks/build.ps1` to ship the original `Storage/tun2socks.bin` again
 
@@ -146,7 +146,7 @@ Rule: measure first. Every item needs a before/after number from the same test, 
 1. [ ] **Commit the work**: ~40 files are modified/untracked on `modernize-net10` (tun2socks rewrite, pcap2socks vendor, aiodns cache, perf changes, bench). One commit per task as the rules say; nothing is safe until committed
 2. [ ] **Baseline numbers** (`bench.ps1 -Label baseline`, direct + TUN): every perf item marked "done, not measured" is unproven until this exists. Then compare buffer 32 KiB, `TCP_WND`, DNS cache one change at a time; revert any that do not win
 3. [ ] **Real-traffic QA** for what is still untested: Process, Share, WebMode, update/rollback, second-launch focus, `SetInterfaceMetric` (`Get-NetIPInterface`), `CheckDriver` early return
-4. [ ] **CI run** for the new tun2socks and pcap2socks build steps (Go 1.17.1 + Rust stable), then the tag flow of `release.yml` on a fork
+4. [ ] **CI run** for the new tun2socks and pcap2socks build steps (Go 1.25 + Rust stable), then the tag flow of `release.yml` on a fork
 5. [ ] **Release safety**: artifact checksum (P5); update signature (Update path, hash and file share one origin)
 6. [ ] **Tests for new code**: `Bandwidth.NetTraffic` (TUN counters), `NetworkInterfaceUtils.SetInterfaceMetric`, `TUNController.CheckDriver` size/time shortcut. Only where a unit test can run without admin; the rest stays manual QA
 7. [ ] **Owner decisions** (blockers, not work): framework-dependent vs self-contained vs compressed exe; sing-box prototype yes/no; drop `RedirectorTester` or port it
