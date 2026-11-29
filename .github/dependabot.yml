@@ -1,10 +1,15 @@
 version: 2
 updates:
   # weekly and grouped: one pull request per ecosystem instead of one per package per day
+  # every label listed here has to exist in the repository, or Dependabot refuses to open pull requests
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
       interval: "weekly"
+    labels:
+      - "dependencies"
+      - "automatic"
+      - "github_actions"
     groups:
       actions:
         patterns: ["*"]
@@ -14,6 +19,7 @@ updates:
     schedule:
       interval: "weekly"
     labels:
+      - "dependencies"
       - "automatic"
     groups:
       microsoft:
@@ -24,12 +30,38 @@ updates:
         patterns: ["*"]
         exclude-patterns: ["Microsoft.*", "System.*", "Serilog*"]
 
+  - package-ecosystem: "cargo"
+    directory: "/Other/pcap2socks/crate"
+    schedule:
+      interval: "weekly"
+    labels:
+      - "dependencies"
+      - "automatic"
+      - "rust"
+    groups:
+      cargo:
+        patterns: ["*"]
+
   - package-ecosystem: "gomod"
     directory: "/Other/aiodns"
     schedule:
       interval: "weekly"
     labels:
+      - "dependencies"
       - "automatic"
+      - "go"
+    groups:
+      go:
+        patterns: ["*"]
+
+  - package-ecosystem: "gomod"
+    directory: "/Other/tun2socks"
+    schedule:
+      interval: "weekly"
+    labels:
+      - "dependencies"
+      - "automatic"
+      - "go"
     groups:
       go:
         patterns: ["*"]
