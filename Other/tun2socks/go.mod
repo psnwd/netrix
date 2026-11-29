@@ -1,13 +1,13 @@
 module rixcloud.moe/aiocloud/tun2socks
 
-go 1.17
+go 1.25.0
 
 require (
 	github.com/miekg/dns v1.1.43
 	github.com/shadowsocks/go-shadowsocks2 v0.1.5
 	github.com/yl2chen/cidranger v1.0.2
-	golang.org/x/sys v0.0.0-20210917161153-d61c044b1678
+	golang.org/x/sys v0.45.0
 	golang.zx2c4.com/wireguard v0.0.0-20210905140043-2ef39d47540c
 )
 
-require golang.org/x/net v0.0.0-20210226172049-e18ecbb05110 // indirect
+require golang.org/x/net v0.55.0 // indirect
